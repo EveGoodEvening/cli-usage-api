@@ -167,10 +167,10 @@ async def test_healthy_values_balances_grants_and_fictional_codex_windows():
         assert all(row.reset_at is None for row in console.metrics)
         weekly = rows[MetricId.CODEX_WEEKLY]
         five_hour = rows[MetricId.CODEX_FIVE_HOUR]
-        assert zh(weekly.label) == "Codex weekly (7d)"
+        assert zh(weekly.label) == "Codex 每周用量"
         assert weekly.quota.used_percent == Decimal(24)
         assert weekly.reset_at == DEMO_NOW + timedelta(days=4)
-        assert zh(five_hour.label) == "Codex 5h"
+        assert zh(five_hour.label) == "Codex 5h 用量"
         assert five_hour.quota.used_percent == Decimal("12.5")
         assert five_hour.reset_at == DEMO_NOW + timedelta(hours=3)
         for row in (weekly, five_hour):

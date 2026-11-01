@@ -96,7 +96,11 @@ def _identity(seconds: int, feature: str | None) -> tuple[str, Msg] | None:
         except UnicodeEncodeError:
             return None
         metric_id = f"codex.pool.{digest}.window.{duration}"
-        label = msg("metric_dyn.codex.pool", span=_span(seconds))
+        label = (
+            msg("metric_dyn.codex.pool_weekly")
+            if seconds == 604800
+            else msg("metric_dyn.codex.pool", span=_span(seconds))
+        )
     elif seconds == 604800:
         return MetricId.CODEX_WEEKLY, _WEEKLY_LABEL
     elif seconds == 18000:
@@ -254,10 +258,15 @@ class CodexProvider:
                 metric_id, label = identity
                 recognized = True
                 if feature is not None and name:
-                    span = _span(seconds)
-                    # The rendered "Codex {name} ({span})" stays within the label cap.
-                    budget = _LABEL_MAX - len(f"Codex  ({span})")
-                    label = msg("metric_dyn.codex.named", name=name[:budget], span=span)
+                    # The rendered label stays within the label cap in both languages
+                    # (the English fixed text is the wider one).
+                    if seconds == 604800:
+                        budget = _LABEL_MAX - len("Codex  weekly usage")
+                        label = msg("metric_dyn.codex.named_weekly", name=name[:budget])
+                    else:
+                        span = _span(seconds)
+                        budget = _LABEL_MAX - len(f"Codex  {span} usage")
+                        label = msg("metric_dyn.codex.named", name=name[:budget], span=span)
                 if metric_id not in grouped:
                     grouped[metric_id] = (label, [])
                 grouped[metric_id][1].append(_window(value))

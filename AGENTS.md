@@ -448,3 +448,8 @@ acceptance record. Keep implementation and authenticated/live acceptance separat
   independently. Web param validation must accept exactly what Python emits: code-point
   text lengths, `str(Decimal)` exponent forms, and money minor units bounded to
   `MAX_SAFE_INTEGER` on the Python side. Measure layout with the rendered language.
+- Quota row labels share one pattern across providers: `<Provider> [<scope>] <window> 用量`
+  / `... usage`, with a 604800-second window rendered as 每周/weekly, never `(7d)` or a
+  bare span. An approved zh text change regenerates TUI goldens with
+  `UPDATE_GOLDEN=1 uv run pytest tests/test_tui_zh_golden.py` and edits the web
+  `__golden__` HTML and legacy fixture to match; rerun `scripts/sync_web_i18n.py`.

@@ -80,7 +80,7 @@ describe("render helpers", () => {
       parts: [period, plan],
     });
     expect(renderText(withoutKey({ join: "space", parts: [missing, period, plan] }, "grok.missing"), "zh")).toBe(
-      "周期 weekly。 方案 Heavy。",
+      "周期：每周。 方案 Heavy。",
     );
   });
 

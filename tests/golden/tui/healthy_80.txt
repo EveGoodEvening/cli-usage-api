@@ -38,9 +38,9 @@ FICTIONAL DEMO · OpenAI Platform
                            成功 12:00 (刚刚) · 尝试 12:00                
   ⓘ Fictional synthetic demonstration; not live account data.
 -- option 10
-  Codex weekly (7d)        █░░░░░░░  已用 24%     剩余 76%    4天后
+  Codex 每周用量           █░░░░░░░  已用 24%     剩余 76%    4天后
 -- option 11
-  Codex 5h                 █░░░░░░░  已用 12.5%   剩余 87.5%  3小时后
+  Codex 5h 用量            █░░░░░░░  已用 12.5%   剩余 87.5%  3小时后
 -- option 12
   Codex credits 余额                              137.50 credits 
 -- option 13
@@ -210,7 +210,7 @@ Replace the Console session, explicitly Discover organizations and select one. A
   授予 20.00 USD · 剩余 12.50 USD
   到期 2026-11-04 12:00:00 UTC · UTC 2026-11-04T12:00:00+00:00
 -- 00000000-0000-4000-8000-000000000003 codex.subscription.weekly
-FICTIONAL DEMO · Codex · Codex weekly (7d)
+FICTIONAL DEMO · Codex · Codex 每周用量
   已用 24% 剩余 76% [##--------]
   正常 (ok)
   Fictional synthetic demonstration; not live account data.
@@ -227,7 +227,7 @@ Run codex login with file-backed credential storage, then select default or auth
 尝试 UTC: 2026-10-28T12:00:00+00:00
 重试 UTC: —
 -- 00000000-0000-4000-8000-000000000003 codex.subscription.five_hour
-FICTIONAL DEMO · Codex · Codex 5h
+FICTIONAL DEMO · Codex · Codex 5h 用量
   已用 12.5% 剩余 87.5% [#---------]
   正常 (ok)
   Fictional synthetic demonstration; not live account data.

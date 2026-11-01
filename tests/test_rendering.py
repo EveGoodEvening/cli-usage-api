@@ -48,8 +48,8 @@ async def test_all_required_provider_rows_values_and_details():
             "Fable",
             "购买余额",
             "赠送余额",
-            "Codex weekly (7d)",
-            "Codex 5h",
+            "Codex 每周用量",
+            "Codex 5h 用量",
             "GrokBuild",
             "GrokChat",
             "Grok 共享池",
@@ -158,10 +158,10 @@ async def test_live_codex_duration_rows_provenance_and_missing_weekly():
             ]
             weekly = app._row_text(account, "codex.subscription.weekly")
             five_hour = app._row_text(account, "codex.subscription.five_hour")
-            assert "Codex weekly (7d)" in weekly and "35%" in weekly
-            assert "Codex 5h" in five_hour and "20%" in five_hour
+            assert "Codex 每周用量" in weekly and "35%" in weekly
+            assert "Codex 5h 用量" in five_hour and "20%" in five_hour
             visible_weekly = shown(app, (account, "codex.subscription.weekly"))
-            assert "Codex weekly (7d)" in visible_weekly and "已用 35%" in visible_weekly
+            assert "Codex 每周用量" in visible_weekly and "已用 35%" in visible_weekly
             assert "剩余 65%" in visible_weekly
             assert "已用 20%" in shown(app, (account, "codex.subscription.five_hour"))
             details = app.details(account, "codex.subscription.weekly")

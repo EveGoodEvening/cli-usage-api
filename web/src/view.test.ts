@@ -86,7 +86,7 @@ describe("planRows", () => {
     ]);
     const { rows, groupNote } = planRows(v);
     expect(groupNote).toBeNull();
-    expect(rows.find((r) => r.id === "grok.subscription.shared_pool")?.detail).toBe("周期 weekly。");
+    expect(rows.find((r) => r.id === "grok.subscription.shared_pool")?.detail).toBe("周期：每周。");
     expect(planRows(v, "en").rows.find((r) => r.id === "grok.subscription.shared_pool")?.detail).toBe(
       "Period: weekly.",
     );

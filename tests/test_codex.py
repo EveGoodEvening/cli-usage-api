@@ -146,10 +146,10 @@ async def test_arbitrary_main_durations_and_feature_pools_are_distinct_and_sanit
     assert result[MetricId.CODEX_WEEKLY].quota is None
     assert result[pool_id].quota.used_percent == 75
     assert result["codex.subscription.window.300"].quota.used_percent == 1
-    assert zh(result["codex.subscription.window.300"].label) == "Codex 5m"
-    assert zh(result["codex.subscription.window.3600"].label) == "Codex 1h"
+    assert zh(result["codex.subscription.window.300"].label) == "Codex 5m 用量"
+    assert zh(result["codex.subscription.window.3600"].label) == "Codex 1h 用量"
     assert zh(result[pool_id].label).startswith("Codex ")
-    assert zh(result[pool_id].label).endswith(" (7d)")
+    assert zh(result[pool_id].label).endswith(" 每周用量")
     assert "\x1b" not in zh(result[pool_id].label) + (zh(result[pool_id].detail) or "")
     assert "\n" not in zh(result[pool_id].label)
     assert len(pool_id) <= 128
@@ -176,7 +176,8 @@ async def test_named_pool_label_stays_within_the_label_cap():
     for lang in ("zh", "en"):
         text = render(label, lang)
         assert len(text) <= 120
-        assert text.startswith("Codex NNN") and text.endswith(f" ({seconds}s)")
+        suffix = " 用量" if lang == "zh" else " usage"
+        assert text.startswith("Codex NNN") and text.endswith(f" {seconds}s{suffix}")
 
 
 @pytest.mark.parametrize(
@@ -596,7 +597,7 @@ async def test_distinct_feature_pools_with_same_duration_are_not_summed_or_alias
     for index, (feature, used) in enumerate(zip(features, (20, 30), strict=True)):
         metric_id = f"codex.pool.{hashlib.sha256(feature.encode()).hexdigest()}.window.604800"
         assert result[metric_id].quota.used_percent == used
-        assert zh(result[metric_id].label) == f"Codex Synthetic pool {index} (7d)"
+        assert zh(result[metric_id].label) == f"Codex Synthetic pool {index} 每周用量"
         assert result[metric_id].detail is None
     assert snapshot.fetch_state == FetchState.OK
 

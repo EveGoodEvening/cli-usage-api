@@ -1529,7 +1529,7 @@
    "params": {}
   },
   "lang": "zh",
-  "expected": "周期 weekly。"
+  "expected": "周期：每周。"
  },
  {
   "text": {
@@ -1757,7 +1757,7 @@
    "params": {}
   },
   "lang": "zh",
-  "expected": "Codex 5h"
+  "expected": "Codex 5h 用量"
  },
  {
   "text": {
@@ -1765,7 +1765,7 @@
    "params": {}
   },
   "lang": "en",
-  "expected": "Codex 5h"
+  "expected": "Codex 5h usage"
  },
  {
   "text": {
@@ -1773,7 +1773,7 @@
    "params": {}
   },
   "lang": "zh",
-  "expected": "Codex weekly (7d)"
+  "expected": "Codex 每周用量"
  },
  {
   "text": {
@@ -1781,7 +1781,7 @@
    "params": {}
   },
   "lang": "en",
-  "expected": "Codex weekly (7d)"
+  "expected": "Codex weekly usage"
  },
  {
   "text": {
@@ -1888,7 +1888,7 @@
    }
   },
   "lang": "zh",
-  "expected": "Codex Spark (Spark)"
+  "expected": "Codex Spark Spark 用量"
  },
  {
   "text": {
@@ -1899,7 +1899,27 @@
    }
   },
   "lang": "en",
-  "expected": "Codex Spark (Spark)"
+  "expected": "Codex Spark Spark usage"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.named_weekly",
+   "params": {
+    "name": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "Codex Spark 每周用量"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.named_weekly",
+   "params": {
+    "name": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Codex Spark weekly usage"
  },
  {
   "text": {
@@ -1909,7 +1929,7 @@
    }
   },
   "lang": "zh",
-  "expected": "Codex pool (Spark)"
+  "expected": "Codex 独立池 Spark 用量"
  },
  {
   "text": {
@@ -1919,7 +1939,23 @@
    }
   },
   "lang": "en",
-  "expected": "Codex pool (Spark)"
+  "expected": "Codex separate pool Spark usage"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.pool_weekly",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Codex 独立池每周用量"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.pool_weekly",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Codex separate pool weekly usage"
  },
  {
   "text": {
@@ -1929,7 +1965,7 @@
    }
   },
   "lang": "zh",
-  "expected": "Codex Spark"
+  "expected": "Codex Spark 用量"
  },
  {
   "text": {
@@ -1939,7 +1975,7 @@
    }
   },
   "lang": "en",
-  "expected": "Codex Spark"
+  "expected": "Codex Spark usage"
  },
  {
   "text": {

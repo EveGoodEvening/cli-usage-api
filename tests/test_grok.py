@@ -96,7 +96,7 @@ async def test_fixture_exact_single_read(payload):
     assert pool.quota.used_percent == Decimal("42.5")
     assert pool.quota.remaining_percent == Decimal("57.5")
     assert pool.quota.limit_count is pool.quota.used_count is None
-    assert "weekly" in zh(pool.detail)
+    assert "每周" in zh(pool.detail)
     assert "Synthetic plan" in zh(pool.detail)
     assert all(row.reset_at == RESET for row in snapshot.metrics)
     assert zh(build.detail) == zh(chat.detail) == "占共享池额度。"

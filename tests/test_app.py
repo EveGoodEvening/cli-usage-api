@@ -60,8 +60,8 @@ async def test_actual_demo_surface_and_keyboard(size, scenario, monkeypatch):
         assert isinstance(app.screen, InformationScreen)
         assert app.highlighted_row() == selected
         assert "Ctrl-C" in app.screen.content
-        assert "Codex weekly (7d)" in app.screen.content
-        assert "Codex 5h" in app.screen.content
+        assert "Codex 每周用量" in app.screen.content
+        assert "Codex 5h 用量" in app.screen.content
         assert "契约仍阻塞" not in app.screen.content
         await pilot.press("escape", "a")
         assert isinstance(app.screen, AccountManagerScreen)
