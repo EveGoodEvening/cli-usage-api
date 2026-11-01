@@ -8,10 +8,13 @@ import {
   relativeUntil,
   timeTitle,
 } from "../format";
+import { useI18n } from "../i18n";
 import {
-  CREDENTIAL_LABELS,
+  REPEATS_STATE,
   accountHealth,
+  credentialLabel,
   diagnosticLabel,
+  diagnosticMessage,
   healthText,
   providerInfo,
   stateLabel,
@@ -23,50 +26,66 @@ import { MetricRow } from "./MetricRow";
 import { ChevronIcon } from "./icons";
 
 function Ago({ raw, ms, now, prefix }: { raw: string | null; ms: number; now: number; prefix: string }) {
+  const { lang } = useI18n();
   return (
-    <time dateTime={raw ?? undefined} title={timeTitle(raw, ms, prefix)}>
-      {relativeAge(ms, now)}
+    <time dateTime={raw ?? undefined} title={timeTitle(raw, ms, prefix, lang)}>
+      {relativeAge(ms, now, lang)}
     </time>
   );
 }
 
 /** Head meta: state, last success and last attempt kept apart, retry, freshness. */
 function HeadMeta({ view, now }: { view: AccountView; now: number }) {
+  const { lang, ui } = useI18n();
   const s = view.snapshot;
-  if (!view.account.enabled) return <span className="group__meta">已禁用，不轮询</span>;
-  if (!s) return <span className="group__meta">等待首次读取</span>;
+  if (!view.account.enabled) return <span className="group__meta">{ui.disabledNoPoll}</span>;
+  if (!s) return <span className="group__meta">{ui.awaitingFirstRead}</span>;
   const health = accountHealth(view);
   const fetched = parseTime(s.fetched_at);
   const attempted = parseTime(s.attempted_at);
   const retry = parseTime(s.retry_at);
   const parts: ReactNode[] = [];
   if (s.fetch_state !== "ok") {
-    parts.push(<b className={`group__state is-${health}`}>{stateLabel(s.fetch_state)}</b>);
+    parts.push(<b className={`group__state is-${health}`}>{stateLabel(s.fetch_state, lang)}</b>);
   }
   if (s.fetch_state === "ok" && fetched !== null && s.fetched_at === s.attempted_at) {
     parts.push(
       <>
-        更新于 <Ago raw={s.fetched_at} ms={fetched} now={now} prefix="上次成功 " />
+        {ui.updated} <Ago raw={s.fetched_at} ms={fetched} now={now} prefix={ui.prefixLastSuccess} />
       </>,
     );
   } else {
     parts.push(
-      <>成功 {fetched === null ? "从未" : <Ago raw={s.fetched_at} ms={fetched} now={now} prefix="上次成功 " />}</>,
+      <>
+        {ui.fetched}{" "}
+        {fetched === null ? ui.never : <Ago raw={s.fetched_at} ms={fetched} now={now} prefix={ui.prefixLastSuccess} />}
+      </>,
     );
     parts.push(
-      <>尝试 {attempted === null ? UNKNOWN : <Ago raw={s.attempted_at} ms={attempted} now={now} prefix="上次尝试 " />}</>,
+      <>
+        {ui.tried}{" "}
+        {attempted === null ? (
+          UNKNOWN
+        ) : (
+          <Ago raw={s.attempted_at} ms={attempted} now={now} prefix={ui.prefixLastAttempt} />
+        )}
+      </>,
     );
   }
   if (retry !== null && retry > now) {
     parts.push(
-      <time className="is-warn" dateTime={s.retry_at ?? undefined} title={timeTitle(s.retry_at, retry, "下次重试 ")}>
-        重试 {relativeUntil(retry, now, true)}
+      <time
+        className="is-warn"
+        dateTime={s.retry_at ?? undefined}
+        title={timeTitle(s.retry_at, retry, ui.prefixNextRetry, lang)}
+      >
+        {ui.retryIn(relativeUntil(retry, now, true, lang))}
       </time>,
     );
   }
-  if (view.freshness?.last_known) parts.push(<span className="is-warn">上次已知</span>);
-  else if (view.freshness?.stale) parts.push(<span className="is-warn">已过期</span>);
-  if (view.freshness?.reset_passed) parts.push(<span className="is-warn">重置已过，等待刷新</span>);
+  if (view.freshness?.last_known) parts.push(<span className="is-warn">{ui.lastKnown}</span>);
+  else if (view.freshness?.stale) parts.push(<span className="is-warn">{ui.stale}</span>);
+  if (view.freshness?.reset_passed) parts.push(<span className="is-warn">{ui.resetPassed}</span>);
   return (
     <span className="group__meta">
       {parts.map((part, i) => (
@@ -85,45 +104,48 @@ function zoned(raw: string | null | undefined, fallback: string) {
 }
 
 function AccountFacts({ view, now, id }: { view: AccountView; now: number; id: string }) {
+  const { lang, ui } = useI18n();
   const s = view.snapshot;
   const retry = parseTime(s?.retry_at ?? null);
   const kind = view.account.credential_kind;
+  const diag = s?.diagnostic;
   return (
     <Facts
       className="group__facts"
       id={id}
       items={[
-        { label: "服务", value: providerInfo(view.account.provider).name },
-        { label: "凭据", value: kind ? (CREDENTIAL_LABELS[kind] ?? kind) : UNKNOWN },
-        { label: "轮询间隔", value: `${view.account.poll_interval_seconds} 秒` },
-        { label: "状态", value: `${view.account.enabled ? "启用" : "已禁用"} · ${healthText(view)}` },
+        { label: ui.factService, value: providerInfo(view.account.provider, lang).name },
+        { label: ui.factCredential, value: kind ? credentialLabel(kind, lang) : UNKNOWN },
+        { label: ui.factPollInterval, value: ui.seconds(view.account.poll_interval_seconds) },
         {
-          label: "诊断",
-          value: s?.diagnostic ? `${diagnosticLabel(s.diagnostic.code)}：${s.diagnostic.message}` : UNKNOWN,
+          label: ui.factStatus,
+          value: `${view.account.enabled ? ui.enabled : ui.disabled} · ${healthText(view, lang)}`,
+        },
+        {
+          label: ui.factDiagnostic,
+          value: diag ? ui.diagFact(diagnosticLabel(diag.code, lang), diagnosticMessage(diag.code, lang)) : UNKNOWN,
           wide: true,
         },
-        { label: "上次成功", value: zoned(s?.fetched_at, "从未") },
-        { label: "上次尝试", value: zoned(s?.attempted_at, UNKNOWN) },
+        { label: ui.factLastSuccess, value: zoned(s?.fetched_at, ui.never) },
+        { label: ui.factLastAttempt, value: zoned(s?.attempted_at, UNKNOWN) },
         {
-          label: "下次重试",
+          label: ui.factNextRetry,
           value:
             retry === null ? (
-              "无"
+              ui.none
             ) : (
               <>
-                <span>
-                  {fullLocalZoned(retry)}（{relativeUntil(retry, now, true)}）
-                </span>
+                <span>{ui.retryFull(fullLocalZoned(retry), relativeUntil(retry, now, true, lang))}</span>
                 <span className="facts__utc">UTC {s?.retry_at}</span>
               </>
             ),
         },
         {
-          label: "原始 JSON",
+          label: ui.rawJson,
           wide: true,
           value: (
             <details className="raw">
-              <summary>展开</summary>
+              <summary>{ui.expand}</summary>
               <pre>{JSON.stringify(view, null, 2)}</pre>
             </details>
           ),
@@ -159,18 +181,22 @@ export function AccountGroup({
   /** Notes the board already states once for several accounts. */
   shared?: ReadonlySet<string>;
 }) {
+  const { lang, ui } = useI18n();
   const { account, snapshot } = view;
   const health = accountHealth(view);
   const own = (note: string | null) => (note && !shared.has(note) ? note : null);
-  const hoisted = own(accountNote(view));
-  const plan = planRows(view);
+  const hoisted = own(accountNote(view, lang));
+  const plan = planRows(view, lang);
   const groupNote = own(plan.groupNote);
   const muted = !!view.freshness && (view.freshness.stale || view.freshness.last_known);
   const diag = snapshot?.diagnostic ?? null;
-  const diagLabel = diag ? diagnosticLabel(diag.code) : null;
-  const diagRepeatsState = !!diag && !!snapshot && diagLabel === stateLabel(snapshot.fetch_state) && snapshot.fetch_state !== "ok";
-  // A message that already opens with its label carries the label's tone instead.
-  const labelInMessage = !!diag && !!diagLabel && diag.message.startsWith(diagLabel);
+  const diagLabel = diag ? diagnosticLabel(diag.code, lang) : null;
+  const diagMessage = diag ? diagnosticMessage(diag.code, lang) : null;
+  // The head already names this fetch state (by code, never by comparing prose).
+  const diagRepeatsState = !!diag && !!snapshot && REPEATS_STATE.has(diag.code) && diag.code === snapshot.fetch_state;
+  // A message that already opens with its label carries the label's tone instead
+  // (every catalog message does, in both languages).
+  const labelInMessage = !!diagMessage && !!diagLabel && diagMessage.startsWith(diagLabel);
   const mismatch = diag?.code === "balance_mismatch";
   const diagTone = `is-${mismatch ? "warn" : health === "error" ? "error" : "warn"}`;
   const factsId = `facts-${account.id}`;
@@ -179,7 +205,7 @@ export function AccountGroup({
   return (
     <section className={`group group--${health}`} id={`acct-${account.id}`} aria-label={account.label}>
       <header className="group__head">
-        <span className={`dot dot--${health}`} role="img" aria-label={healthText(view)} />
+        <span className={`dot dot--${health}`} role="img" aria-label={healthText(view, lang)} />
         <h2 className="group__label">{account.label}</h2>
         <span className="group__aside">
           <HeadMeta view={view} now={now} />
@@ -190,28 +216,28 @@ export function AccountGroup({
             aria-controls={factsOpen ? factsId : undefined}
             onClick={onToggleFacts}
           >
-            详情
+            {ui.details}
             <ChevronIcon />
           </button>
         </span>
       </header>
       <p className="group__sub">
-        {providerInfo(account.provider).name}
+        {providerInfo(account.provider, lang).name}
         {hoisted ? ` · ${hoisted}` : null}
       </p>
       {diag ? (
         <p className="group__diag">
           {diagRepeatsState || labelInMessage ? null : <b className={diagTone}>{diagLabel}</b>}
           {diagRepeatsState || labelInMessage ? null : " — "}
-          <span className={labelInMessage ? diagTone : undefined}>{diag.message}</span>
+          <span className={labelInMessage ? diagTone : undefined}>{diagMessage}</span>
         </p>
       ) : null}
       {groupNote ? <p className="group__note">{groupNote}</p> : null}
       {factsOpen ? <AccountFacts view={view} now={now} id={factsId} /> : null}
       {!account.enabled ? (
-        <p className="group__empty">已禁用，服务器不会轮询。</p>
+        <p className="group__empty">{ui.groupEmptyDisabled}</p>
       ) : !snapshot ? (
-        <p className="group__empty">等待首次读取。</p>
+        <p className="group__empty">{ui.groupEmptyPending}</p>
       ) : (
         <ul className="rows">
           {plan.rows.map((row) => {

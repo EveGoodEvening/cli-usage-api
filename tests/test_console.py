@@ -21,8 +21,14 @@ from cli_usage_api.domain import (
     SourceKind,
     TransportError,
 )
+from cli_usage_api.i18n import render
 from cli_usage_api.providers.console import ConsoleProvider, OrganizationChoice
 from cli_usage_api.transport import Transport
+
+
+def zh(text):
+    return render(text, "zh")
+
 
 NOW = datetime(2026, 10, 28, 12, tzinfo=UTC)
 ACCOUNT = Account(
@@ -88,7 +94,7 @@ async def test_complete_all_grants_single_selected_org_read(payload):
     assert snapshot.grants[3].remaining.minor == 999
     assert snapshot.grants[4].category == GrantCategory.PROMOTIONAL
     assert snapshot.grants[4].program_id == "subscription_api_credit"
-    assert snapshot.metrics[1].detail == "含订阅赠送的 API credits。"
+    assert zh(snapshot.metrics[1].detail) == "含订阅赠送的 API credits。"
 
 
 @pytest.mark.parametrize("raw", [None, "missing"])
@@ -157,7 +163,7 @@ async def test_unknown_expiry_retains_reported_money_with_uncertainty(payload, e
     assert snapshot.fetch_state == FetchState.PARTIAL
     assert snapshot.metrics[0].balance.minor == 1200
     assert snapshot.grants[0].expires_at is None
-    assert "部分赠款到期时间未知" in snapshot.metrics[0].detail
+    assert "部分赠款到期时间未知" in zh(snapshot.metrics[0].detail)
     assert snapshot.metrics[0].expires_at == datetime(2026, 11, 2, 12, tzinfo=UTC)
 
 
@@ -237,7 +243,19 @@ async def test_authoritative_total_disagreement_is_a_warning_without_overwriting
     assert snapshot.fetch_state == FetchState.OK
     assert snapshot.fetched_at == NOW
     assert snapshot.diagnostic.code == "balance_mismatch"
-    assert snapshot.metrics[2].detail == f"总额 − 明细合计 = {difference}"
+    assert zh(snapshot.metrics[2].detail) == f"总额 − 明细合计 = {difference}"
+    assert render(snapshot.metrics[2].detail, "en") == f"Total − items = {difference}"
+
+
+async def test_unrepresentable_total_difference_keeps_only_the_advisory(payload):
+    # A gap beyond the web's safe integers cannot be shown identically on both
+    # surfaces: the balance_mismatch advisory stays, the difference message does not.
+    payload["amount"] = 2**60
+    provider, _ = provider_for(payload)
+    snapshot = await provider.fetch(ACCOUNT, CREDENTIAL, NOW)
+    assert snapshot.metrics[2].balance.minor == 2**60
+    assert snapshot.diagnostic.code == "balance_mismatch"
+    assert snapshot.metrics[2].detail is None
 
 
 async def test_unknown_expiry_with_total_disagreement_remains_partial(payload):
@@ -249,7 +267,7 @@ async def test_unknown_expiry_with_total_disagreement_remains_partial(payload):
     assert snapshot.diagnostic.code == "partial_data"
     assert [row.balance.minor for row in snapshot.metrics] == [1200, 250, 1451]
     assert snapshot.grants[0].expires_at is None
-    assert "0.01 USD" in snapshot.metrics[2].detail
+    assert "0.01 USD" in zh(snapshot.metrics[2].detail)
 
 
 @pytest.mark.parametrize("amount", [None, True, "1450", 1450.5])

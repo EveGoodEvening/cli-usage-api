@@ -5,12 +5,15 @@ import {
   clearCredentials,
   lastBaseUrl,
   loadCredentials,
+  loadLang,
   loadTheme,
   saveCredentials,
+  saveLang,
   saveTheme,
   type ThemeChoice,
 } from "./auth";
-import type { SessionInfo } from "./types";
+import type { Lang, SessionInfo } from "./types";
+import { I18nProvider, applyDocumentLanguage, useI18n } from "./i18n";
 import { Login, type SignedIn } from "./components/Login";
 import { Shell } from "./components/Shell";
 import { endsSession, signOutNotice, type SignOutNotice } from "./hooks";
@@ -54,7 +57,28 @@ function useTheme() {
   return { theme, setTheme, resolved };
 }
 
+/** The interface language: per browser, independent of the TUI's choice. */
+function useLanguage() {
+  const storages = useMemo(browserStorages, []);
+  const [lang, setLang] = useState<Lang>(() => loadLang(storages));
+  useEffect(() => {
+    saveLang(storages, lang);
+    applyDocumentLanguage(document, lang);
+  }, [lang, storages]);
+  return { lang, setLang };
+}
+
 export function App() {
+  const { lang, setLang } = useLanguage();
+  return (
+    <I18nProvider lang={lang} setLang={setLang}>
+      <Root />
+    </I18nProvider>
+  );
+}
+
+function Root() {
+  const { ui } = useI18n();
   const storages = useMemo(browserStorages, []);
   const { theme, setTheme, resolved } = useTheme();
   const [active, setActive] = useState<Active | null>(null);
@@ -91,7 +115,7 @@ export function App() {
           clearCredentials(storages);
           setNotice(signOutNotice(caught));
         } else {
-          setNotice({ message: caught instanceof ApiError ? caught.message : "无法连接 API。", retryAt: null });
+          setNotice({ reason: caught instanceof ApiError ? caught : "unreachable", retryAt: null });
         }
       } finally {
         if (!cancelled) setRestoring(false);
@@ -111,7 +135,7 @@ export function App() {
   if (restoring) {
     return (
       <div className="login">
-        <p className="empty">正在验证保存的令牌…</p>
+        <p className="empty">{ui.verifyingSaved}</p>
       </div>
     );
   }

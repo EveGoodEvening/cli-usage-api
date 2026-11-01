@@ -1,0 +1,4008 @@
+[
+ {
+  "text": {
+   "key": "claude.credits.amount_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "金额无效。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.amount_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid amount."
+ },
+ {
+  "text": {
+   "key": "claude.credits.amount_missing",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "未返回金额。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.amount_missing",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "No amount returned."
+ },
+ {
+  "text": {
+   "key": "claude.credits.auto_reload_off",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "自动充值关。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.auto_reload_off",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Auto-reload off."
+ },
+ {
+  "text": {
+   "key": "claude.credits.auto_reload_on",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "自动充值开。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.auto_reload_on",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Auto-reload on."
+ },
+ {
+  "text": {
+   "key": "claude.credits.currency_unsupported",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "币种缺失或不受支持。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.currency_unsupported",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Currency missing or unsupported."
+ },
+ {
+  "text": {
+   "key": "claude.credits.expiry_months",
+   "params": {
+    "months": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "有效期 2 个月。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.expiry_months",
+   "params": {
+    "months": 2
+   }
+  },
+  "lang": "en",
+  "expected": "Valid for 2 months."
+ },
+ {
+  "text": {
+   "key": "claude.credits.expiry_months",
+   "params": {
+    "months": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "有效期 1 个月。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.expiry_months",
+   "params": {
+    "months": 1
+   }
+  },
+  "lang": "en",
+  "expected": "Valid for 1 month."
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.auth_required",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "未授权：请重新连接账号。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.auth_required",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Unauthorized: reconnect the account."
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.fallback",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "读取失败。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.fallback",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Read failed."
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.organization_not_found",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "找不到组织：请在账号设置中重新选择。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.organization_not_found",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Organization not found: choose it again in account settings."
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.permission_denied",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "无计费权限，或此方案不支持预付 credits。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.permission_denied",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "No billing permission, or this plan doesn't support prepaid credits."
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.schema_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "响应格式无效。"
+ },
+ {
+  "text": {
+   "key": "claude.credits.fail.schema_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid response format."
+ },
+ {
+  "text": {
+   "key": "claude.extra.cap_unreported",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Monthly spending cap is not reported; cap is unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.cap_unreported",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Monthly spending cap is not reported; cap is unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.currency_unsupported",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Currency is missing or unsupported; amounts are unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.currency_unsupported",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Currency is missing or unsupported; amounts are unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.limit_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Reported monthly limit is invalid; amount unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.limit_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Reported monthly limit is invalid; amount unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.malformed",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Extra usage format is invalid; values are unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.malformed",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Extra usage format is invalid; values are unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.no_cap",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "No monthly spending cap."
+ },
+ {
+  "text": {
+   "key": "claude.extra.no_cap",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "No monthly spending cap."
+ },
+ {
+  "text": {
+   "key": "claude.extra.period",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Extra usage spend in the current billing period; the server provides no reset time."
+ },
+ {
+  "text": {
+   "key": "claude.extra.period",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Extra usage spend in the current billing period; the server provides no reset time."
+ },
+ {
+  "text": {
+   "key": "claude.extra.reason",
+   "params": {
+    "reason": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "Reason: Spark."
+ },
+ {
+  "text": {
+   "key": "claude.extra.reason",
+   "params": {
+    "reason": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Reason: Spark."
+ },
+ {
+  "text": {
+   "key": "claude.extra.spend_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Reported spend is invalid; amount unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.spend_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Reported spend is invalid; amount unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.status_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Extra usage status is missing or invalid; values are unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.status_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Extra usage status is missing or invalid; values are unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.unavailable",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Extra usage is currently unavailable."
+ },
+ {
+  "text": {
+   "key": "claude.extra.unavailable",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Extra usage is currently unavailable."
+ },
+ {
+  "text": {
+   "key": "claude.extra.utilization_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Reported cap utilization is invalid; utilization unknown."
+ },
+ {
+  "text": {
+   "key": "claude.extra.utilization_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Reported cap utilization is invalid; utilization unknown."
+ },
+ {
+  "text": {
+   "key": "claude.fable_conflict",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Fable 窗口数值冲突。"
+ },
+ {
+  "text": {
+   "key": "claude.fable_conflict",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Conflicting Fable window values."
+ },
+ {
+  "text": {
+   "key": "claude.missing",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "本次未返回。"
+ },
+ {
+  "text": {
+   "key": "claude.missing",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Not returned this time."
+ },
+ {
+  "text": {
+   "key": "claude.promo.active",
+   "params": {
+    "amount": {
+     "minor": 123456789,
+     "currency": "USD",
+     "exponent": 2
+    },
+    "count": 2,
+    "date": "2026-11-15T08:30:00Z"
+   }
+  },
+  "lang": "zh",
+  "expected": "含促销 1,234,567.89 USD（2 笔），最早 2026-11-15 到期。"
+ },
+ {
+  "text": {
+   "key": "claude.promo.active",
+   "params": {
+    "amount": {
+     "minor": 123456789,
+     "currency": "USD",
+     "exponent": 2
+    },
+    "count": 2,
+    "date": "2026-11-15T08:30:00Z"
+   }
+  },
+  "lang": "en",
+  "expected": "Includes 1,234,567.89 USD in promo credit (2 grants); earliest expires 2026-11-15."
+ },
+ {
+  "text": {
+   "key": "claude.promo.active",
+   "params": {
+    "amount": {
+     "minor": 123456789,
+     "currency": "USD",
+     "exponent": 2
+    },
+    "count": 1,
+    "date": "2026-11-15T08:30:00Z"
+   }
+  },
+  "lang": "zh",
+  "expected": "含促销 1,234,567.89 USD（1 笔），最早 2026-11-15 到期。"
+ },
+ {
+  "text": {
+   "key": "claude.promo.active",
+   "params": {
+    "amount": {
+     "minor": 123456789,
+     "currency": "USD",
+     "exponent": 2
+    },
+    "count": 1,
+    "date": "2026-11-15T08:30:00Z"
+   }
+  },
+  "lang": "en",
+  "expected": "Includes 1,234,567.89 USD in promo credit (1 grant); earliest expires 2026-11-15."
+ },
+ {
+  "text": {
+   "key": "claude.promo.expired",
+   "params": {
+    "count": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2 笔促销已过期。"
+ },
+ {
+  "text": {
+   "key": "claude.promo.expired",
+   "params": {
+    "count": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2 promo grants expired."
+ },
+ {
+  "text": {
+   "key": "claude.promo.expired",
+   "params": {
+    "count": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1 笔促销已过期。"
+ },
+ {
+  "text": {
+   "key": "claude.promo.expired",
+   "params": {
+    "count": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1 promo grant expired."
+ },
+ {
+  "text": {
+   "key": "claude.promo.invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "部分促销条目无效。"
+ },
+ {
+  "text": {
+   "key": "claude.promo.invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Some promo entries are invalid."
+ },
+ {
+  "text": {
+   "key": "claude.promo.malformed",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "促销信息格式无效。"
+ },
+ {
+  "text": {
+   "key": "claude.promo.malformed",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid promo data."
+ },
+ {
+  "text": {
+   "key": "codex.credits.count_unknown",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "有可用 credits，但数量未知；缺失不代表为零。"
+ },
+ {
+  "text": {
+   "key": "codex.credits.count_unknown",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Credits are available, but the amount is unknown; missing does not mean zero."
+ },
+ {
+  "text": {
+   "key": "codex.credits.malformed",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "credits 格式无效；缺失不代表为零。"
+ },
+ {
+  "text": {
+   "key": "codex.credits.malformed",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid credits format; missing does not mean zero."
+ },
+ {
+  "text": {
+   "key": "codex.missing",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "本次未返回"
+ },
+ {
+  "text": {
+   "key": "codex.missing",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Not returned this time"
+ },
+ {
+  "text": {
+   "key": "codex.window_conflict",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "重复窗口数值冲突"
+ },
+ {
+  "text": {
+   "key": "codex.window_conflict",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Conflicting values for duplicate windows"
+ },
+ {
+  "text": {
+   "key": "common.balance_unavailable",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "余额不可用。"
+ },
+ {
+  "text": {
+   "key": "common.balance_unavailable",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Balance unavailable."
+ },
+ {
+  "text": {
+   "key": "common.rate_limited_read",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "限流：到重试时间后再读取。"
+ },
+ {
+  "text": {
+   "key": "common.rate_limited_read",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Rate limited: read again after the retry time."
+ },
+ {
+  "text": {
+   "key": "console.grants.amount_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "赠款金额无效。"
+ },
+ {
+  "text": {
+   "key": "console.grants.amount_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid grant amount."
+ },
+ {
+  "text": {
+   "key": "console.grants.expiry_unknown",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "部分赠款到期时间未知，已计入。"
+ },
+ {
+  "text": {
+   "key": "console.grants.expiry_unknown",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Some grants have unknown expiry; they are still counted."
+ },
+ {
+  "text": {
+   "key": "console.grants.grant_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "赠款无效。"
+ },
+ {
+  "text": {
+   "key": "console.grants.grant_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid grant."
+ },
+ {
+  "text": {
+   "key": "console.grants.list_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "赠款列表缺失或无效。"
+ },
+ {
+  "text": {
+   "key": "console.grants.list_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Grant list missing or invalid."
+ },
+ {
+  "text": {
+   "key": "console.grants.subscription_credits",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "含订阅赠送的 API credits。"
+ },
+ {
+  "text": {
+   "key": "console.grants.subscription_credits",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Includes API credits granted with the subscription."
+ },
+ {
+  "text": {
+   "key": "console.total_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "总额缺失或无效。"
+ },
+ {
+  "text": {
+   "key": "console.total_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Total missing or invalid."
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": 123456789,
+     "currency": "USD",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "总额 − 明细合计 = 1,234,567.89 USD"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": 123456789,
+     "currency": "USD",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Total − items = 1,234,567.89 USD"
+ },
+ {
+  "text": {
+   "key": "demo.stale",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Synthetic stale LAST KNOWN observation; latest attempt failed."
+ },
+ {
+  "text": {
+   "key": "demo.stale",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Synthetic stale LAST KNOWN observation; latest attempt failed."
+ },
+ {
+  "text": {
+   "key": "demo.synthetic",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Fictional synthetic demonstration; not live account data."
+ },
+ {
+  "text": {
+   "key": "demo.synthetic",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Fictional synthetic demonstration; not live account data."
+ },
+ {
+  "text": {
+   "key": "demo.synthetic_missing",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Synthetic missing or malformed field; current value unknown, never zero."
+ },
+ {
+  "text": {
+   "key": "demo.synthetic_missing",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Synthetic missing or malformed field; current value unknown, never zero."
+ },
+ {
+  "text": {
+   "key": "diagnostic.auth_required",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "需要重新连接：请用支持的凭据重新连接。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.auth_required",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Reconnect needed: reconnect with a supported credential."
+ },
+ {
+  "text": {
+   "key": "diagnostic.balance_mismatch",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "余额明细与总额不一致；差额见总余额详情。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.balance_mismatch",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Balance items don't match the total; see the total balance details for the difference."
+ },
+ {
+  "text": {
+   "key": "diagnostic.credential_expired",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "凭据已过期：请在官方应用中重新登录。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.credential_expired",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Credential expired: sign in again in the official app."
+ },
+ {
+  "text": {
+   "key": "diagnostic.credential_mismatch",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "凭据类型不匹配：请选择此服务支持的凭据。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.credential_mismatch",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Credential type mismatch: choose a credential this service supports."
+ },
+ {
+  "text": {
+   "key": "diagnostic.credential_selection_required",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "需要选择凭据：请选择要使用的登录配置。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.credential_selection_required",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Credential selection needed: choose the login profile to use."
+ },
+ {
+  "text": {
+   "key": "diagnostic.credential_unavailable",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "凭据不可用：请重新连接账号。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.credential_unavailable",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Credential unavailable: reconnect the account."
+ },
+ {
+  "text": {
+   "key": "diagnostic.forbidden_request",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "请求不在允许范围。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.forbidden_request",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Request not allowed."
+ },
+ {
+  "text": {
+   "key": "diagnostic.invalid_config",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "配置无效：请修正后再保存。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.invalid_config",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid configuration: fix it before saving."
+ },
+ {
+  "text": {
+   "key": "diagnostic.network_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "网络错误：请检查网络后重试。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.network_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Network error: check the network and try again."
+ },
+ {
+  "text": {
+   "key": "diagnostic.organization_selection_required",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "需要选择组织：请选择可访问的计费组织。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.organization_selection_required",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Organization selection needed: choose an accessible billing organization."
+ },
+ {
+  "text": {
+   "key": "diagnostic.partial_data",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "部分数据缺失。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.partial_data",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Some data missing."
+ },
+ {
+  "text": {
+   "key": "diagnostic.permission_denied",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "权限不足：请检查所选组织和账号权限。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.permission_denied",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Permission denied: check the selected organization and account permissions."
+ },
+ {
+  "text": {
+   "key": "diagnostic.provider_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "服务错误：请稍后重试。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.provider_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Service error: try again later."
+ },
+ {
+  "text": {
+   "key": "diagnostic.rate_limited",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "限流：到重试时间后再刷新。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.rate_limited",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Rate limited: refresh after the retry time."
+ },
+ {
+  "text": {
+   "key": "diagnostic.response_too_large",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "响应过大。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.response_too_large",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Response too large."
+ },
+ {
+  "text": {
+   "key": "diagnostic.schema_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "数据格式错误：响应不符合支持的格式。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.schema_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Data format error: the response doesn't match a supported format."
+ },
+ {
+  "text": {
+   "key": "diagnostic.secure_store_unavailable",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "安全存储不可用：请解锁，或改用仅本次会话保存。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.secure_store_unavailable",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Secure storage unavailable: unlock it, or keep the credential for this session only."
+ },
+ {
+  "text": {
+   "key": "diagnostic.unconfigured",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "未配置：连接账号后开始读取。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.unconfigured",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Not configured: connect an account to start reading."
+ },
+ {
+  "text": {
+   "key": "diagnostic.unsafe_credential_file",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "凭据文件不安全：需为本人所有的私有普通文件。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.unsafe_credential_file",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Unsafe credential file: it must be a private regular file you own."
+ },
+ {
+  "text": {
+   "key": "diagnostic.upstream_contract_missing",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "上游契约缺失：暂无可用的读取接口。"
+ },
+ {
+  "text": {
+   "key": "diagnostic.upstream_contract_missing",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "No upstream contract: no read endpoint is available yet."
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.auth_required",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "需要重新连接"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.auth_required",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Reconnect needed"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.balance_mismatch",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "余额明细与总额不一致"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.balance_mismatch",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Balance items don't match the total"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.credential_expired",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "凭据已过期"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.credential_expired",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Credential expired"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.credential_mismatch",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "凭据类型不匹配"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.credential_mismatch",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Credential type mismatch"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.credential_selection_required",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "需要选择凭据"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.credential_selection_required",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Credential selection needed"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.credential_unavailable",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "凭据不可用"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.credential_unavailable",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Credential unavailable"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.forbidden_request",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "请求不在允许范围"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.forbidden_request",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Request not allowed"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.invalid_config",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "配置无效"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.invalid_config",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid configuration"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.network_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "网络错误"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.network_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Network error"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.organization_selection_required",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "需要选择组织"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.organization_selection_required",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Organization selection needed"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.partial_data",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "部分数据缺失"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.partial_data",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Some data missing"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.permission_denied",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "权限不足"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.permission_denied",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Permission denied"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.provider_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "服务错误"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.provider_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Service error"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.rate_limited",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "限流"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.rate_limited",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Rate limited"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.response_too_large",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "响应过大"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.response_too_large",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Response too large"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.schema_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "数据格式错误"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.schema_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Data format error"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.secure_store_unavailable",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "安全存储不可用"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.secure_store_unavailable",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Secure storage unavailable"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.unconfigured",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "未配置"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.unconfigured",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Not configured"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.unsafe_credential_file",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "凭据文件不安全"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.unsafe_credential_file",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Unsafe credential file"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.upstream_contract_missing",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "上游契约缺失"
+ },
+ {
+  "text": {
+   "key": "diagnostic_label.upstream_contract_missing",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "No upstream contract"
+ },
+ {
+  "text": {
+   "key": "expiry.at",
+   "params": {
+    "when": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "到期 Spark"
+ },
+ {
+  "text": {
+   "key": "expiry.at",
+   "params": {
+    "when": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Expires Spark"
+ },
+ {
+  "text": {
+   "key": "grok.missing",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Usage is unavailable in this response; missing does not mean zero."
+ },
+ {
+  "text": {
+   "key": "grok.missing",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Usage is unavailable in this response; missing does not mean zero."
+ },
+ {
+  "text": {
+   "key": "grok.period.monthly",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "周期 monthly。"
+ },
+ {
+  "text": {
+   "key": "grok.period.monthly",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Period: monthly."
+ },
+ {
+  "text": {
+   "key": "grok.period.other",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "周期 period。"
+ },
+ {
+  "text": {
+   "key": "grok.period.other",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Period: unspecified."
+ },
+ {
+  "text": {
+   "key": "grok.period.weekly",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "周期 weekly。"
+ },
+ {
+  "text": {
+   "key": "grok.period.weekly",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Period: weekly."
+ },
+ {
+  "text": {
+   "key": "grok.period_reset_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "周期重置时间无效。"
+ },
+ {
+  "text": {
+   "key": "grok.period_reset_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid period reset time."
+ },
+ {
+  "text": {
+   "key": "grok.plan",
+   "params": {
+    "tier": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "方案 Spark。"
+ },
+ {
+  "text": {
+   "key": "grok.plan",
+   "params": {
+    "tier": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Plan: Spark."
+ },
+ {
+  "text": {
+   "key": "grok.pool_share",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "占共享池额度。"
+ },
+ {
+  "text": {
+   "key": "grok.pool_share",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Counts against the shared pool."
+ },
+ {
+  "text": {
+   "key": "grok.pool_unknown",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "与共享池关系未知。"
+ },
+ {
+  "text": {
+   "key": "grok.pool_unknown",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Relationship to the shared pool is unknown."
+ },
+ {
+  "text": {
+   "key": "metric.claude.platform.promotional_balance",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Claude Platform 赠送余额"
+ },
+ {
+  "text": {
+   "key": "metric.claude.platform.promotional_balance",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Claude Platform promotional balance"
+ },
+ {
+  "text": {
+   "key": "metric.claude.platform.purchased_balance",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Claude Platform 购买余额"
+ },
+ {
+  "text": {
+   "key": "metric.claude.platform.purchased_balance",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Claude Platform purchased balance"
+ },
+ {
+  "text": {
+   "key": "metric.claude.platform.total_balance",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Claude Platform 总余额"
+ },
+ {
+  "text": {
+   "key": "metric.claude.platform.total_balance",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Claude Platform total balance"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.credit_balance",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Claude credits 余额"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.credit_balance",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Claude credits balance"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.extra_usage",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Claude 额外用量"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.extra_usage",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Claude extra usage"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.fable_weekly",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Claude Fable 每周用量"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.fable_weekly",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Claude Fable weekly usage"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.five_hour",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Claude 5h 用量"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.five_hour",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Claude 5h usage"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.weekly",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Claude 每周用量"
+ },
+ {
+  "text": {
+   "key": "metric.claude.subscription.weekly",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Claude weekly usage"
+ },
+ {
+  "text": {
+   "key": "metric.codex.subscription.credits",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Codex credits 余额"
+ },
+ {
+  "text": {
+   "key": "metric.codex.subscription.credits",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Codex credits balance"
+ },
+ {
+  "text": {
+   "key": "metric.codex.subscription.five_hour",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Codex 5h"
+ },
+ {
+  "text": {
+   "key": "metric.codex.subscription.five_hour",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Codex 5h"
+ },
+ {
+  "text": {
+   "key": "metric.codex.subscription.weekly",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Codex weekly (7d)"
+ },
+ {
+  "text": {
+   "key": "metric.codex.subscription.weekly",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Codex weekly (7d)"
+ },
+ {
+  "text": {
+   "key": "metric.grok.product.build",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "GrokBuild"
+ },
+ {
+  "text": {
+   "key": "metric.grok.product.build",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "GrokBuild"
+ },
+ {
+  "text": {
+   "key": "metric.grok.product.chat",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "GrokChat"
+ },
+ {
+  "text": {
+   "key": "metric.grok.product.chat",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "GrokChat"
+ },
+ {
+  "text": {
+   "key": "metric.grok.subscription.shared_pool",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Grok 共享池"
+ },
+ {
+  "text": {
+   "key": "metric.grok.subscription.shared_pool",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Grok shared pool"
+ },
+ {
+  "text": {
+   "key": "metric.openai.platform.available_balance",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "OpenAI 可用余额"
+ },
+ {
+  "text": {
+   "key": "metric.openai.platform.available_balance",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "OpenAI available balance"
+ },
+ {
+  "text": {
+   "key": "metric.openai.platform.paid_available_balance",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "OpenAI 付费余额"
+ },
+ {
+  "text": {
+   "key": "metric.openai.platform.paid_available_balance",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "OpenAI paid balance"
+ },
+ {
+  "text": {
+   "key": "metric_alt.grok_aggregate",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "Grok 汇总"
+ },
+ {
+  "text": {
+   "key": "metric_alt.grok_aggregate",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Grok aggregate"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.named",
+   "params": {
+    "name": "Spark",
+    "span": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "Codex Spark (Spark)"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.named",
+   "params": {
+    "name": "Spark",
+    "span": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Codex Spark (Spark)"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.pool",
+   "params": {
+    "span": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "Codex pool (Spark)"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.pool",
+   "params": {
+    "span": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Codex pool (Spark)"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.window",
+   "params": {
+    "span": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "Codex Spark"
+ },
+ {
+  "text": {
+   "key": "metric_dyn.codex.window",
+   "params": {
+    "span": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Codex Spark"
+ },
+ {
+  "text": {
+   "key": "metric_short.claude.platform.promotional_balance",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "赠送余额"
+ },
+ {
+  "text": {
+   "key": "metric_short.claude.platform.promotional_balance",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Promotional"
+ },
+ {
+  "text": {
+   "key": "metric_short.claude.platform.purchased_balance",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "购买余额"
+ },
+ {
+  "text": {
+   "key": "metric_short.claude.platform.purchased_balance",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Purchased"
+ },
+ {
+  "text": {
+   "key": "metric_short.claude.platform.total_balance",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "总余额"
+ },
+ {
+  "text": {
+   "key": "metric_short.claude.platform.total_balance",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Total"
+ },
+ {
+  "text": {
+   "key": "openai.available_missing",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "可用余额缺失或无效"
+ },
+ {
+  "text": {
+   "key": "openai.available_missing",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Available balance missing or invalid"
+ },
+ {
+  "text": {
+   "key": "openai.fail.auth_required",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "会话被拒绝：请粘贴新的会话密钥重新连接。"
+ },
+ {
+  "text": {
+   "key": "openai.fail.auth_required",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Session rejected: paste a new session key to reconnect."
+ },
+ {
+  "text": {
+   "key": "openai.fail.credential_expired",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "会话已过期：请粘贴新的会话密钥重新连接。"
+ },
+ {
+  "text": {
+   "key": "openai.fail.credential_expired",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Session expired: paste a new session key to reconnect."
+ },
+ {
+  "text": {
+   "key": "openai.fail.credential_mismatch",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "仅支持 platform.openai.com 会话密钥，API key（sk-...）不可用。"
+ },
+ {
+  "text": {
+   "key": "openai.fail.credential_mismatch",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Only platform.openai.com session keys are supported; API keys (sk-...) don't work."
+ },
+ {
+  "text": {
+   "key": "openai.fail.credential_unavailable",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "无会话密钥：请粘贴新的会话密钥重新连接。"
+ },
+ {
+  "text": {
+   "key": "openai.fail.credential_unavailable",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "No session key: paste a new session key to reconnect."
+ },
+ {
+  "text": {
+   "key": "openai.fail.permission_denied",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "权限不足：需要该组织的计费权限，且组织须为预付费。"
+ },
+ {
+  "text": {
+   "key": "openai.fail.permission_denied",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Permission denied: billing permission for a prepaid organization is required."
+ },
+ {
+  "text": {
+   "key": "openai.granted",
+   "params": {
+    "amount": {
+     "amount": "1234567.891",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已授予 1,234,567.89 USD"
+ },
+ {
+  "text": {
+   "key": "openai.granted",
+   "params": {
+    "amount": {
+     "amount": "1234567.891",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Granted 1,234,567.89 USD"
+ },
+ {
+  "text": {
+   "key": "openai.grants.earliest",
+   "params": {
+    "date": "2026-11-15T08:30:00Z"
+   }
+  },
+  "lang": "zh",
+  "expected": "最早 2026-11-15 到期"
+ },
+ {
+  "text": {
+   "key": "openai.grants.earliest",
+   "params": {
+    "date": "2026-11-15T08:30:00Z"
+   }
+  },
+  "lang": "en",
+  "expected": "earliest expires 2026-11-15"
+ },
+ {
+  "text": {
+   "key": "openai.grants.expired",
+   "params": {
+    "count": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2 笔已过期"
+ },
+ {
+  "text": {
+   "key": "openai.grants.expired",
+   "params": {
+    "count": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2 expired"
+ },
+ {
+  "text": {
+   "key": "openai.grants.expired",
+   "params": {
+    "count": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1 笔已过期"
+ },
+ {
+  "text": {
+   "key": "openai.grants.expired",
+   "params": {
+    "count": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1 expired"
+ },
+ {
+  "text": {
+   "key": "openai.grants.invalid",
+   "params": {
+    "count": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2 笔无效"
+ },
+ {
+  "text": {
+   "key": "openai.grants.invalid",
+   "params": {
+    "count": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2 invalid"
+ },
+ {
+  "text": {
+   "key": "openai.grants.invalid",
+   "params": {
+    "count": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1 笔无效"
+ },
+ {
+  "text": {
+   "key": "openai.grants.invalid",
+   "params": {
+    "count": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1 invalid"
+ },
+ {
+  "text": {
+   "key": "openai.grants.list_invalid",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "授予列表无效"
+ },
+ {
+  "text": {
+   "key": "openai.grants.list_invalid",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Invalid grant list"
+ },
+ {
+  "text": {
+   "key": "openai.grants.valid",
+   "params": {
+    "count": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2 笔授予"
+ },
+ {
+  "text": {
+   "key": "openai.grants.valid",
+   "params": {
+    "count": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2 grants"
+ },
+ {
+  "text": {
+   "key": "openai.grants.valid",
+   "params": {
+    "count": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1 笔授予"
+ },
+ {
+  "text": {
+   "key": "openai.grants.valid",
+   "params": {
+    "count": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1 grant"
+ },
+ {
+  "text": {
+   "key": "openai.paid_unsupported",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "付费余额格式不受支持"
+ },
+ {
+  "text": {
+   "key": "openai.paid_unsupported",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Unsupported paid balance format"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "1234567.891",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 1,234,567.89 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "1234567.891",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 1,234,567.89 USD"
+ },
+ {
+  "text": {
+   "key": "raw",
+   "params": {
+    "text": "Synthetic raw text"
+   }
+  },
+  "lang": "zh",
+  "expected": "Synthetic raw text"
+ },
+ {
+  "text": {
+   "key": "raw",
+   "params": {
+    "text": "Synthetic raw text"
+   }
+  },
+  "lang": "en",
+  "expected": "Synthetic raw text"
+ },
+ {
+  "text": {
+   "key": "reset.unknown",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "重置 — 未知"
+ },
+ {
+  "text": {
+   "key": "reset.unknown",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Resets — unknown"
+ },
+ {
+  "text": {
+   "key": "service.api.crashed",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "API 服务已意外停止；仪表盘继续运行。重启 usage --api 以恢复。"
+ },
+ {
+  "text": {
+   "key": "service.api.crashed",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "The API service stopped unexpectedly; the dashboard keeps running. Restart usage --api to recover."
+ },
+ {
+  "text": {
+   "key": "service.api.running_open",
+   "params": {
+    "address": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "API Spark 无认证（本机演示）"
+ },
+ {
+  "text": {
+   "key": "service.api.running_open",
+   "params": {
+    "address": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "API Spark no auth (local demo)"
+ },
+ {
+  "text": {
+   "key": "service.api.running_token",
+   "params": {
+    "address": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "API Spark 令牌认证"
+ },
+ {
+  "text": {
+   "key": "service.api.running_token",
+   "params": {
+    "address": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "API Spark token auth"
+ },
+ {
+  "text": {
+   "key": "service.api.stopped",
+   "params": {
+    "address": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "API Spark 已停止"
+ },
+ {
+  "text": {
+   "key": "service.api.stopped",
+   "params": {
+    "address": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "API Spark stopped"
+ },
+ {
+  "text": {
+   "key": "state.auth_required",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "需要重新连接"
+ },
+ {
+  "text": {
+   "key": "state.auth_required",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Reconnect needed"
+ },
+ {
+  "text": {
+   "key": "state.network_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "网络错误"
+ },
+ {
+  "text": {
+   "key": "state.network_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Network error"
+ },
+ {
+  "text": {
+   "key": "state.ok",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "正常"
+ },
+ {
+  "text": {
+   "key": "state.ok",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "OK"
+ },
+ {
+  "text": {
+   "key": "state.partial",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "部分数据"
+ },
+ {
+  "text": {
+   "key": "state.partial",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Partial data"
+ },
+ {
+  "text": {
+   "key": "state.permission_denied",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "权限不足"
+ },
+ {
+  "text": {
+   "key": "state.permission_denied",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Permission denied"
+ },
+ {
+  "text": {
+   "key": "state.provider_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "服务错误"
+ },
+ {
+  "text": {
+   "key": "state.provider_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Service error"
+ },
+ {
+  "text": {
+   "key": "state.rate_limited",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "限流"
+ },
+ {
+  "text": {
+   "key": "state.rate_limited",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Rate limited"
+ },
+ {
+  "text": {
+   "key": "state.schema_error",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "数据格式错误"
+ },
+ {
+  "text": {
+   "key": "state.schema_error",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Data format error"
+ },
+ {
+  "text": {
+   "key": "state.unconfigured",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "未配置"
+ },
+ {
+  "text": {
+   "key": "state.unconfigured",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Not configured"
+ },
+ {
+  "text": {
+   "key": "state.upstream_contract_missing",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "阻塞：上游契约缺失"
+ },
+ {
+  "text": {
+   "key": "state.upstream_contract_missing",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Blocked: no upstream contract"
+ },
+ {
+  "text": {
+   "key": "time.ago",
+   "params": {
+    "span": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "Spark前"
+ },
+ {
+  "text": {
+   "key": "time.ago",
+   "params": {
+    "span": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Spark ago"
+ },
+ {
+  "text": {
+   "key": "time.in",
+   "params": {
+    "span": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "Spark后"
+ },
+ {
+  "text": {
+   "key": "time.in",
+   "params": {
+    "span": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "in Spark"
+ },
+ {
+  "text": {
+   "key": "time.just_now",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "刚刚"
+ },
+ {
+  "text": {
+   "key": "time.just_now",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "just now"
+ },
+ {
+  "text": {
+   "key": "time.span.d",
+   "params": {
+    "d": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2天"
+ },
+ {
+  "text": {
+   "key": "time.span.d",
+   "params": {
+    "d": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2d"
+ },
+ {
+  "text": {
+   "key": "time.span.d",
+   "params": {
+    "d": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1天"
+ },
+ {
+  "text": {
+   "key": "time.span.d",
+   "params": {
+    "d": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1d"
+ },
+ {
+  "text": {
+   "key": "time.span.d_h",
+   "params": {
+    "d": 2,
+    "h": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2天2小时"
+ },
+ {
+  "text": {
+   "key": "time.span.d_h",
+   "params": {
+    "d": 2,
+    "h": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2d 2h"
+ },
+ {
+  "text": {
+   "key": "time.span.d_h",
+   "params": {
+    "d": 1,
+    "h": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1天1小时"
+ },
+ {
+  "text": {
+   "key": "time.span.d_h",
+   "params": {
+    "d": 1,
+    "h": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1d 1h"
+ },
+ {
+  "text": {
+   "key": "time.span.h",
+   "params": {
+    "h": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2小时"
+ },
+ {
+  "text": {
+   "key": "time.span.h",
+   "params": {
+    "h": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2h"
+ },
+ {
+  "text": {
+   "key": "time.span.h",
+   "params": {
+    "h": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1小时"
+ },
+ {
+  "text": {
+   "key": "time.span.h",
+   "params": {
+    "h": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1h"
+ },
+ {
+  "text": {
+   "key": "time.span.h_m",
+   "params": {
+    "h": 2,
+    "m": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2小时2分"
+ },
+ {
+  "text": {
+   "key": "time.span.h_m",
+   "params": {
+    "h": 2,
+    "m": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2h 2m"
+ },
+ {
+  "text": {
+   "key": "time.span.h_m",
+   "params": {
+    "h": 1,
+    "m": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1小时1分"
+ },
+ {
+  "text": {
+   "key": "time.span.h_m",
+   "params": {
+    "h": 1,
+    "m": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1h 1m"
+ },
+ {
+  "text": {
+   "key": "time.span.m",
+   "params": {
+    "m": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2分钟"
+ },
+ {
+  "text": {
+   "key": "time.span.m",
+   "params": {
+    "m": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2m"
+ },
+ {
+  "text": {
+   "key": "time.span.m",
+   "params": {
+    "m": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1分钟"
+ },
+ {
+  "text": {
+   "key": "time.span.m",
+   "params": {
+    "m": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1m"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 2,
+    "s": 5
+   }
+  },
+  "lang": "zh",
+  "expected": "2分05秒"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 2,
+    "s": 5
+   }
+  },
+  "lang": "en",
+  "expected": "2m 05s"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 1,
+    "s": 5
+   }
+  },
+  "lang": "zh",
+  "expected": "1分05秒"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 1,
+    "s": 5
+   }
+  },
+  "lang": "en",
+  "expected": "1m 05s"
+ },
+ {
+  "text": {
+   "key": "time.span.s",
+   "params": {
+    "s": 2
+   }
+  },
+  "lang": "zh",
+  "expected": "2秒"
+ },
+ {
+  "text": {
+   "key": "time.span.s",
+   "params": {
+    "s": 2
+   }
+  },
+  "lang": "en",
+  "expected": "2s"
+ },
+ {
+  "text": {
+   "key": "time.span.s",
+   "params": {
+    "s": 1
+   }
+  },
+  "lang": "zh",
+  "expected": "1秒"
+ },
+ {
+  "text": {
+   "key": "time.span.s",
+   "params": {
+    "s": 1
+   }
+  },
+  "lang": "en",
+  "expected": "1s"
+ },
+ {
+  "text": {
+   "key": "time.today",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "今天 Spark"
+ },
+ {
+  "text": {
+   "key": "time.today",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Today Spark"
+ },
+ {
+  "text": {
+   "key": "time.tomorrow",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "明天 Spark"
+ },
+ {
+  "text": {
+   "key": "time.tomorrow",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Tomorrow Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.fri",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "周五 Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.fri",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Fri Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.mon",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "周一 Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.mon",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Mon Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.sat",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "周六 Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.sat",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Sat Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.sun",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "周日 Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.sun",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Sun Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.thu",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "周四 Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.thu",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Thu Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.tue",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "周二 Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.tue",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Tue Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.wed",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "周三 Spark"
+ },
+ {
+  "text": {
+   "key": "time.weekday.wed",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Wed Spark"
+ },
+ {
+  "text": {
+   "key": "time.yesterday",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "zh",
+  "expected": "昨天 Spark"
+ },
+ {
+  "text": {
+   "key": "time.yesterday",
+   "params": {
+    "clock": "Spark"
+   }
+  },
+  "lang": "en",
+  "expected": "Yesterday Spark"
+ },
+ {
+  "text": {
+   "key": "value.rounded",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "已舍入到分"
+ },
+ {
+  "text": {
+   "key": "value.rounded",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Rounded to cents"
+ },
+ {
+  "text": {
+   "key": "value.unlimited",
+   "params": {}
+  },
+  "lang": "zh",
+  "expected": "不限量 / Unlimited"
+ },
+ {
+  "text": {
+   "key": "value.unlimited",
+   "params": {}
+  },
+  "lang": "en",
+  "expected": "Unlimited"
+ },
+ {
+  "text": {
+   "join": "sentences",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "zh",
+  "expected": "本次未返回重复窗口数值冲突"
+ },
+ {
+  "text": {
+   "join": "sentences",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "en",
+  "expected": "Not returned this time Conflicting values for duplicate windows"
+ },
+ {
+  "text": {
+   "join": "space",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "zh",
+  "expected": "本次未返回 重复窗口数值冲突"
+ },
+ {
+  "text": {
+   "join": "space",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "en",
+  "expected": "Not returned this time Conflicting values for duplicate windows"
+ },
+ {
+  "text": {
+   "join": "semicolon",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "zh",
+  "expected": "本次未返回; 重复窗口数值冲突"
+ },
+ {
+  "text": {
+   "join": "semicolon",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "en",
+  "expected": "Not returned this time; Conflicting values for duplicate windows"
+ },
+ {
+  "text": {
+   "join": "middot",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "zh",
+  "expected": "本次未返回 · 重复窗口数值冲突"
+ },
+ {
+  "text": {
+   "join": "middot",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "en",
+  "expected": "Not returned this time · Conflicting values for duplicate windows"
+ },
+ {
+  "text": {
+   "join": "comma",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "zh",
+  "expected": "本次未返回，重复窗口数值冲突"
+ },
+ {
+  "text": {
+   "join": "comma",
+   "parts": [
+    {
+     "key": "codex.missing",
+     "params": {}
+    },
+    {
+     "key": "codex.window_conflict",
+     "params": {}
+    }
+   ]
+  },
+  "lang": "en",
+  "expected": "Not returned this time, Conflicting values for duplicate windows"
+ },
+ {
+  "text": {
+   "join": "middot",
+   "parts": [
+    {
+     "key": "openai.granted",
+     "params": {
+      "amount": {
+       "amount": "18",
+       "currency": "USD"
+      }
+     }
+    },
+    {
+     "join": "comma",
+     "parts": [
+      {
+       "key": "openai.grants.valid",
+       "params": {
+        "count": 1
+       }
+      },
+      {
+       "key": "openai.grants.expired",
+       "params": {
+        "count": 1
+       }
+      },
+      {
+       "key": "openai.grants.earliest",
+       "params": {
+        "date": "2026-11-27T12:00:00Z"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "lang": "zh",
+  "expected": "已授予 18.00 USD · 1 笔授予，1 笔已过期，最早 2026-11-27 到期"
+ },
+ {
+  "text": {
+   "join": "middot",
+   "parts": [
+    {
+     "key": "openai.granted",
+     "params": {
+      "amount": {
+       "amount": "18",
+       "currency": "USD"
+      }
+     }
+    },
+    {
+     "join": "comma",
+     "parts": [
+      {
+       "key": "openai.grants.valid",
+       "params": {
+        "count": 1
+       }
+      },
+      {
+       "key": "openai.grants.expired",
+       "params": {
+        "count": 1
+       }
+      },
+      {
+       "key": "openai.grants.earliest",
+       "params": {
+        "date": "2026-11-27T12:00:00Z"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "lang": "en",
+  "expected": "Granted 18.00 USD · 1 grant, 1 expired, earliest expires 2026-11-27"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": -1,
+     "currency": "USD",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "总额 − 明细合计 = -0.01 USD"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": -1,
+     "currency": "USD",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Total − items = -0.01 USD"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": -123456,
+     "currency": "EUR",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "总额 − 明细合计 = -1,234.56 EUR"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": -123456,
+     "currency": "EUR",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Total − items = -1,234.56 EUR"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": 1234567,
+     "currency": "JPY",
+     "exponent": 0
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "总额 − 明细合计 = 1,234,567 JPY"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": 1234567,
+     "currency": "JPY",
+     "exponent": 0
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Total − items = 1,234,567 JPY"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0.005",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 0.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0.005",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 0.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0.015",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 0.02 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0.015",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 0.02 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0.025",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 0.02 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0.025",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 0.02 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "-0.005",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 -0.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "-0.005",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used -0.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "1234567.891",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 1,234,567.89 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "1234567.891",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 1,234,567.89 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "4.8999999999999995",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 4.90 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "4.8999999999999995",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 4.90 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "1E+3",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 1,000.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "1E+3",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 1,000.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "1.5E+2",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 150.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "1.5E+2",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 150.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0.00001",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 0.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0.00001",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 0.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0E-7",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 0.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "0E-7",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used 0.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "-0.0025",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "已用 -0.00 USD"
+ },
+ {
+  "text": {
+   "key": "openai.used",
+   "params": {
+    "amount": {
+     "amount": "-0.0025",
+     "currency": "USD"
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Used -0.00 USD"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": 9007199254740991,
+     "currency": "USD",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "总额 − 明细合计 = 90,071,992,547,409.91 USD"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": 9007199254740991,
+     "currency": "USD",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Total − items = 90,071,992,547,409.91 USD"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": -9007199254740991,
+     "currency": "USD",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "zh",
+  "expected": "总额 − 明细合计 = -90,071,992,547,409.91 USD"
+ },
+ {
+  "text": {
+   "key": "console.total_mismatch",
+   "params": {
+    "difference": {
+     "minor": -9007199254740991,
+     "currency": "USD",
+     "exponent": 2
+    }
+   }
+  },
+  "lang": "en",
+  "expected": "Total − items = -90,071,992,547,409.91 USD"
+ },
+ {
+  "text": {
+   "key": "grok.plan",
+   "params": {
+    "tier": "🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"
+   }
+  },
+  "lang": "zh",
+  "expected": "方案 🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀。"
+ },
+ {
+  "text": {
+   "key": "grok.plan",
+   "params": {
+    "tier": "🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"
+   }
+  },
+  "lang": "en",
+  "expected": "Plan: 🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀."
+ },
+ {
+  "text": {
+   "key": "raw",
+   "params": {
+    "text": "🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"
+   }
+  },
+  "lang": "zh",
+  "expected": "🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"
+ },
+ {
+  "text": {
+   "key": "raw",
+   "params": {
+    "text": "🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"
+   }
+  },
+  "lang": "en",
+  "expected": "🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀🚀"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 4,
+    "s": 0
+   }
+  },
+  "lang": "zh",
+  "expected": "4分00秒"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 4,
+    "s": 0
+   }
+  },
+  "lang": "en",
+  "expected": "4m 00s"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 4,
+    "s": 5
+   }
+  },
+  "lang": "zh",
+  "expected": "4分05秒"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 4,
+    "s": 5
+   }
+  },
+  "lang": "en",
+  "expected": "4m 05s"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 4,
+    "s": 59
+   }
+  },
+  "lang": "zh",
+  "expected": "4分59秒"
+ },
+ {
+  "text": {
+   "key": "time.span.m_s",
+   "params": {
+    "m": 4,
+    "s": 59
+   }
+  },
+  "lang": "en",
+  "expected": "4m 59s"
+ },
+ {
+  "text": {
+   "key": "grok.plan",
+   "params": {
+    "tier": ""
+   }
+  },
+  "lang": "zh",
+  "expected": "方案 。"
+ },
+ {
+  "text": {
+   "key": "grok.plan",
+   "params": {
+    "tier": ""
+   }
+  },
+  "lang": "en",
+  "expected": "Plan: ."
+ },
+ {
+  "text": {
+   "key": "raw",
+   "params": {
+    "text": "bracketed text"
+   }
+  },
+  "lang": "zh",
+  "expected": "bracketed text"
+ },
+ {
+  "text": {
+   "key": "raw",
+   "params": {
+    "text": "bracketed text"
+   }
+  },
+  "lang": "en",
+  "expected": "bracketed text"
+ },
+ {
+  "text": {
+   "key": "service.api.running_token",
+   "params": {
+    "address": "[::1]:8787"
+   }
+  },
+  "lang": "zh",
+  "expected": "API [::1]:8787 令牌认证"
+ },
+ {
+  "text": {
+   "key": "service.api.running_token",
+   "params": {
+    "address": "[::1]:8787"
+   }
+  },
+  "lang": "en",
+  "expected": "API [::1]:8787 token auth"
+ }
+]

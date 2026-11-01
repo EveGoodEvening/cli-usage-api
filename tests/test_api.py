@@ -617,6 +617,8 @@ async def test_dashboard_redacts_credentials_and_organization(token_store, token
         assert forbidden not in text
     data = response.json()
     assert data["mode"] == "live"
+    # The text-schema signal: a client can tell message objects from legacy prose.
+    assert data["schema_version"] == 2
     assert data["server_time"] == "2026-10-28T12:00:00Z"
     assert [item["account"]["id"] for item in data["accounts"]] == [
         CLAUDE_ID,
@@ -879,7 +881,12 @@ async def test_demo_hub_constructs_no_live_dependencies(monkeypatch):
         if item["snapshot"] is not None:
             for metric in item["snapshot"]["metrics"]:
                 assert metric["source"]["kind"] == "offline_demo"
+                # Language-neutral text: catalog keys plus parameters, never prose.
+                assert metric["label"] == {"key": f"metric.{metric['id']}", "params": {}}
+                assert '"key": "demo.' in json.dumps(metric["detail"])
             assert item["snapshot"]["organization_id"] is None
+            diagnostic = item["snapshot"]["diagnostic"]
+            assert diagnostic is None or set(diagnostic) == {"code"}
     assert hub.source is not None and hub._stopped
 
 

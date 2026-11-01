@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MutableRefObject } from "react";
-import { ApiError, type UsageClient } from "../api";
+import { ApiError, apiErrorText, type UsageClient } from "../api";
 import {
-  DEFAULT_PATH_HELP,
-  KIND_LABELS,
   MAX_LABEL,
-  STORAGE_LABELS,
   allowedKinds,
   canKeepCredits,
   canKeepReference,
@@ -27,22 +24,31 @@ import {
   createBody,
   formEscape,
   rebaseDraft,
+  kindLabel,
   saveUncertain,
-  SAVE_UNCERTAIN_NOTE,
   validateDraft,
   validReference,
   withKind,
   type Draft,
   type DraftErrors,
 } from "../accountForm";
-import type { AccountConfig, Capabilities, MutationResult, PrepareChoice, PrepareResult, ProviderId } from "../types";
+import type {
+  AccountConfig,
+  Capabilities,
+  Lang,
+  MutationResult,
+  PrepareChoice,
+  PrepareResult,
+  ProviderId,
+} from "../types";
+import { useI18n } from "../i18n";
+import { UI, type DraftErrorKey, type UiText } from "../i18n/ui";
 
 /** accounts.CONSOLE_SESSION_WARNING, verbatim. */
 export const CONSOLE_SESSION_WARNING =
   "High-sensitivity account session: enter only the sessionKey value. " +
   "Do not enter your password, a full Cookie header, or a HAR file.";
-export const CONSOLE_SESSION_WARNING_ZH =
-  "高敏感度账号会话：只输入 sessionKey 的值。不要输入密码、完整的 Cookie 请求头或 HAR 文件。";
+export const CONSOLE_SESSION_WARNING_ZH = UI.zh.consoleWarning ?? "";
 
 /** accounts.OPENAI_SESSION_WARNING, verbatim. */
 export const OPENAI_SESSION_WARNING =
@@ -53,24 +59,21 @@ export const OPENAI_SESSION_WARNING =
   "pasted again (no refresh). It is stored only in the encrypted OS store or kept for this " +
   "session only. This app performs only one read-only GET of the credit balance. " +
   "API keys (sk-...) do not work here.";
-export const OPENAI_SESSION_WARNING_ZH =
-  "高敏感度账号会话：这是 platform.openai.com 控制台的会话密钥，可完全访问该账号的控制台" +
-  "（账单、购买、创建 API key），请像对待密码会话一样保护它。只粘贴令牌值本身；不要输入密码、" +
-  "完整的 Cookie 或 Authorization 请求头，也不要上传 HAR 文件。它几天内就会过期，之后需要重新粘贴" +
-  "（不会自动续期）。它只保存在服务器的加密系统密钥环中，或只保留到本次会话结束。本工具只发送一个" +
-  "只读的 GET 请求读取余额。API key（sk-…）在这里不能使用。";
+export const OPENAI_SESSION_WARNING_ZH = UI.zh.openaiWarning ?? "";
 
-/** The Claude subscription prepaid-credits read: optional, explicit, one extra request. */
-export const CREDITS_HELP =
-  "可选：读取 Claude credits 余额。“发现组织”只读取当前登录的资料（只读），不会自动选择；" +
-  "明确选择组织后，每次刷新会多发一个只读请求。选择“不读取”则只读取用量。";
+/** The Claude subscription prepaid-credits read: optional, explicit, one extra request (zh). */
+export const CREDITS_HELP = UI.zh.creditsHelp;
 
 /** Choice text: Grok scopes and nameless organizations are numbered, never named by id. */
-export function choiceLabel(kind: PrepareResult["kind"], choice: PrepareChoice, index: number): string {
-  if (kind === "grok_scope") {
-    return `Grok 范围 ${index + 1}${choice.legacy ? "（旧版 accounts.x.ai 登录）" : ""}`;
-  }
-  return choice.label ?? `组织 ${index + 1}`;
+export function choiceLabel(
+  kind: PrepareResult["kind"],
+  choice: PrepareChoice,
+  index: number,
+  lang: Lang = "zh",
+): string {
+  const ui = UI[lang];
+  if (kind === "grok_scope") return ui.choiceGrok(index + 1, choice.legacy);
+  return choice.label ?? ui.choiceOrg(index + 1);
 }
 
 export function ChoiceList({
@@ -84,11 +87,12 @@ export function ChoiceList({
   onChange: (id: string) => void;
   disabled?: boolean;
 }) {
+  const { lang, ui } = useI18n();
   const grok = prepared.kind === "grok_scope";
   return (
     <fieldset className="field choices">
-      <legend className="field__label">{grok ? "登录范围" : "组织"}</legend>
-      <p className="field__help">{grok ? "请明确选择要读取的范围。" : "请明确选择组织；不会自动选择。"}</p>
+      <legend className="field__label">{grok ? ui.scopeLegend : ui.orgLegend}</legend>
+      <p className="field__help">{grok ? ui.scopeHelp : ui.orgHelp}</p>
       {prepared.choices.map((choice, i) => (
         <label key={choice.id} className="check">
           <input
@@ -100,8 +104,8 @@ export function ChoiceList({
             disabled={disabled}
           />
           <span>
-            {choiceLabel(prepared.kind, choice, i)}
-            {choice.current ? "（当前）" : null}
+            {choiceLabel(prepared.kind, choice, i, lang)}
+            {choice.current ? ui.current : null}
           </span>
         </label>
       ))}
@@ -134,11 +138,12 @@ export function StorageChoice({
   persist: boolean | null;
   secureStore: boolean;
   onChange: (persist: boolean) => void;
-  error?: string | undefined;
+  error?: DraftErrorKey | undefined;
 }) {
+  const { ui } = useI18n();
   return (
     <fieldset className="field">
-      <legend className="field__label">凭据保存方式</legend>
+      <legend className="field__label">{ui.persistLegend}</legend>
       <label className="check">
         <input
           type="radio"
@@ -147,46 +152,62 @@ export function StorageChoice({
           disabled={!secureStore}
           onChange={() => onChange(true)}
         />
-        <span>加密保存到服务器系统密钥环</span>
-        {secureStore ? (
-          <small>服务器报告有加密密钥环；保存时仍可能失败，失败时不会改用其他方式。</small>
-        ) : (
-          <small>服务器没有可用的加密密钥环（例如 Railway 容器）</small>
-        )}
+        <span>{ui.persistKeyring}</span>
+        {secureStore ? <small>{ui.keyringAvailable}</small> : <small>{ui.keyringUnavailable}</small>}
       </label>
       <label className="check">
         <input type="radio" name="persist" checked={persist === false} onChange={() => onChange(false)} />
-        <span>仅本次会话（服务器进程重启后丢失，需要重新输入）</span>
+        <span>{ui.persistSession}</span>
       </label>
-      {error ? <p className="form-error">{error}</p> : null}
+      {error ? <p className="form-error">{ui.draftErrors[error]}</p> : null}
     </fieldset>
   );
 }
 
-export function OpenAIWarning() {
+/**
+ * A high-sensitivity session warning, always before its secret input. zh shows
+ * the zh text and the verbatim English constant (lang="en"); en shows the
+ * English constant alone.
+ */
+function SessionWarning({ local, english }: { local: string | null; english: string }) {
   return (
     <div className="rule-note rule-note--warn">
-      <p>{OPENAI_SESSION_WARNING_ZH}</p>
-      <p lang="en">{OPENAI_SESSION_WARNING}</p>
+      {local ? <p>{local}</p> : null}
+      <p lang="en">{english}</p>
     </div>
   );
+}
+
+export function OpenAIWarning() {
+  const { ui } = useI18n();
+  return <SessionWarning local={ui.openaiWarning} english={OPENAI_SESSION_WARNING} />;
 }
 
 export function ConsoleWarning() {
-  return (
-    <div className="rule-note rule-note--warn">
-      <p>{CONSOLE_SESSION_WARNING_ZH}</p>
-      <p lang="en">{CONSOLE_SESSION_WARNING}</p>
-    </div>
-  );
+  const { ui } = useI18n();
+  return <SessionWarning local={ui.consoleWarning} english={CONSOLE_SESSION_WARNING} />;
 }
 
-export const WARNING_MESSAGES: Record<string, string> = {
-  committed_uncertain: "已保存，但服务器无法确认已写入磁盘；旧凭据已保留。请刷新后再保存一次。",
-  cleanup_failed: "已保存，但旧凭据清理失败；请在服务器上解锁密钥环后手动删除旧条目。",
-  host_refresh_failed: "已保存，但服务器刷新失败；重启 usage api serve 以确保生效。",
-  credential_expired: "已保存；登录令牌已过期，等待 keepalive 续期或重新登录对应 CLI。",
-};
+/** zh text per mutation warning (UI.<lang>.warnings has every language). */
+export const WARNING_MESSAGES: Record<string, string> = UI.zh.warnings;
+
+/** A failed request, rendered at display time so it follows a language switch. */
+interface FormError {
+  error: ApiError;
+  /** The save may still have been committed: the list was reloaded. */
+  uncertain: boolean;
+  /** No prepare record holds a manual secret, so it must be typed again. */
+  reenter: boolean;
+}
+
+function formErrorText(failure: FormError, ui: UiText, lang: Lang): string {
+  const { error } = failure;
+  if (error.code === "discovery_busy" && error.retryAfter !== null) return ui.tooFrequent(error.retryAfter);
+  const parts = [apiErrorText(error, lang)];
+  if (failure.uncertain) parts.push(ui.saveUncertain);
+  if (failure.reenter) parts.push(ui.reenter);
+  return parts.join(ui.sentenceGap);
+}
 
 export interface AccountFormProps {
   client: UsageClient;
@@ -230,6 +251,7 @@ export function AccountForm({
   onUncertain,
   escapeRef,
 }: AccountFormProps) {
+  const { lang, ui } = useI18n();
   const secureStore = capabilities.secure_store_available;
   const [draft, setDraft] = useState<Draft>(
     () => initialDraft ?? (original ? editDraft(original, secureStore) : newDraft("claude_subscription", secureStore)),
@@ -237,7 +259,7 @@ export function AccountForm({
   const [consoleKey, setConsoleKey] = useState("");
   const [prepared, setPrepared] = useState<PrepareResult | null>(initialPrepared);
   const [errors, setErrors] = useState<DraftErrors>({});
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormError | null>(null);
   const [busy, setBusy] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -325,18 +347,10 @@ export function AccountForm({
     const failure = caught instanceof ApiError ? caught : new ApiError("network");
     if (panelFailure(failure)) onError(failure);
     if (failure.code === "prepare_expired") resetPrepare();
-    let message = failure.message;
-    if (saving && saveUncertain(failure.kind)) {
-      // The commit runs to completion on the server even when the response is lost.
-      onUncertain?.();
-      message += SAVE_UNCERTAIN_NOTE;
-    }
-    // No prepare record holds a manual secret, so it must be typed again.
-    if (failure.code === "secure_store_unavailable" && secretKind) message += "请重新输入凭据。";
-    if (failure.code === "discovery_busy" && failure.retryAfter !== null) {
-      message = `读取请求过于频繁，请 ${failure.retryAfter} 秒后重试。`;
-    }
-    setError(message);
+    const uncertain = saving && saveUncertain(failure.kind);
+    // The commit runs to completion on the server even when the response is lost.
+    if (uncertain) onUncertain?.();
+    setError({ error: failure, uncertain, reenter: failure.code === "secure_store_unavailable" && secretKind });
   };
 
   async function runPrepare() {
@@ -444,7 +458,7 @@ export function AccountForm({
   return (
     <section className="acct-form" aria-labelledby="acct-form-title">
       <h2 className="acct-form__title" id="acct-form-title">
-        {original ? `编辑 ${original.label}` : "添加账号"}
+        {original ? ui.editTitle(original.label) : ui.addAccount}
       </h2>
       <form
         className="acct-form__body"
@@ -455,12 +469,12 @@ export function AccountForm({
       >
         {original ? (
           <p className="field">
-            <span className="field__label">服务</span>
-            <span>{providerName(draft.provider)}</span>
+            <span className="field__label">{ui.service}</span>
+            <span>{providerName(draft.provider, lang)}</span>
           </p>
         ) : (
           <fieldset className="field">
-            <legend className="field__label">服务</legend>
+            <legend className="field__label">{ui.service}</legend>
             <div className="choice-grid">
               {formProviders().map((provider) => (
                 <label key={provider} className="check">
@@ -470,7 +484,7 @@ export function AccountForm({
                     checked={draft.provider === provider}
                     onChange={() => chooseProvider(provider)}
                   />
-                  <span>{providerName(provider)}</span>
+                  <span>{providerName(provider, lang)}</span>
                 </label>
               ))}
             </div>
@@ -478,7 +492,7 @@ export function AccountForm({
         )}
 
         <fieldset className="field">
-          <legend className="field__label">凭据来源</legend>
+          <legend className="field__label">{ui.credentialSource}</legend>
           {original ? (
             <>
               <label className="check">
@@ -488,12 +502,12 @@ export function AccountForm({
                   checked={draft.source === "keep"}
                   onChange={() => update({ source: "keep" })}
                 />
-                <span>保持当前凭据（{STORAGE_LABELS[original.storage]}）</span>
+                <span>{ui.keepCurrent(ui.storageLabels[original.storage])}</span>
               </label>
               {kinds.map((k) => (
                 <label key={k} className="check">
                   <input type="radio" name="source" checked={set && kind === k} onChange={() => chooseKind(k)} />
-                  <span>更换为{KIND_LABELS[k]}</span>
+                  <span>{ui.switchTo(kindLabel(k, lang))}</span>
                 </label>
               ))}
               <label className="check">
@@ -503,7 +517,7 @@ export function AccountForm({
                   checked={draft.source === "none"}
                   onChange={() => update({ source: "none" })}
                 />
-                <span>断开凭据</span>
+                <span>{ui.disconnect}</span>
               </label>
             </>
           ) : (
@@ -511,7 +525,7 @@ export function AccountForm({
               {kinds.map((k) => (
                 <label key={k} className="check">
                   <input type="radio" name="source" checked={set && kind === k} onChange={() => chooseKind(k)} />
-                  <span>{KIND_LABELS[k]}</span>
+                  <span>{kindLabel(k, lang)}</span>
                 </label>
               ))}
               <label className="check">
@@ -521,7 +535,7 @@ export function AccountForm({
                   checked={draft.source === "none"}
                   onChange={() => update({ source: "none" })}
                 />
-                <span>无凭据</span>
+                <span>{ui.noCredential}</span>
               </label>
             </>
           )}
@@ -529,7 +543,7 @@ export function AccountForm({
 
         {set && isFileKind(kind) ? (
           <fieldset className="field">
-            <legend className="field__label">登录文件</legend>
+            <legend className="field__label">{ui.loginFile}</legend>
             {canKeepReference(kind, original) ? (
               <label className="check">
                 <input
@@ -541,7 +555,7 @@ export function AccountForm({
                     resetPrepare();
                   }}
                 />
-                <span>当前登录文件{original?.reference === "custom" ? "（自定义路径，已隐藏）" : ""}</span>
+                <span>{ui.currentLoginFile(original?.reference === "custom")}</span>
               </label>
             ) : null}
             <label className="check">
@@ -554,8 +568,8 @@ export function AccountForm({
                   resetPrepare();
                 }}
               />
-              <span>默认位置</span>
-              <small className="mono">{DEFAULT_PATH_HELP[kind]}</small>
+              <span>{ui.defaultLocation}</span>
+              <small className="mono">{(ui.defaultPathHelp as Partial<Record<string, string>>)[kind]}</small>
             </label>
             <label className="check">
               <input
@@ -567,12 +581,12 @@ export function AccountForm({
                   resetPrepare();
                 }}
               />
-              <span>服务器上的绝对路径</span>
+              <span>{ui.absPath}</span>
             </label>
             {draft.reference === "custom" ? (
               <input
                 type="text"
-                aria-label="服务器上的绝对路径"
+                aria-label={ui.absPath}
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="/…/auth.json"
@@ -584,13 +598,11 @@ export function AccountForm({
               />
             ) : null}
             {original?.reference === "custom" && original.credential_kind === kind ? (
-              <small className="field__help">当前：自定义路径（已隐藏）</small>
+              <small className="field__help">{ui.currentCustom}</small>
             ) : null}
-            <small className="field__help">
-              只读取服务器上属于服务进程用户、权限为 0600、文件名为 auth.json（Claude 为 .credentials.json）的文件；不会显示或上传文件内容。
-            </small>
-            <small className="field__help">keepalive 只维护服务启动时已存在的默认登录文件；自定义路径不会被自动续期。</small>
-            {errors.reference ? <p className="form-error">{errors.reference}</p> : null}
+            <small className="field__help">{ui.fileHelp}</small>
+            <small className="field__help">{ui.keepaliveHelp}</small>
+            {errors.reference ? <p className="form-error">{ui.draftErrors[errors.reference]}</p> : null}
           </fieldset>
         ) : null}
 
@@ -609,7 +621,7 @@ export function AccountForm({
                   resetPrepare();
                 }}
               />
-              {reuseKey ? <small className="field__help">留空则使用已保存的凭据重新发现组织。</small> : null}
+              {reuseKey ? <small className="field__help">{ui.reuseKeyHelp}</small> : null}
             </label>
           </div>
         ) : null}
@@ -623,12 +635,12 @@ export function AccountForm({
               disabled={preparing || busy || (kind === "console_session" && consoleKey === "" && !reuseKey)}
             >
               {preparing
-                ? "正在读取…"
+                ? ui.loading
                 : kind === "grok_auth_file"
-                  ? "读取登录范围"
+                  ? ui.readScopes
                   : consoleKey === "" && reuseKey
-                    ? "重新发现组织（使用已保存的凭据）"
-                    : "发现组织"}
+                    ? ui.rediscoverSaved
+                    : ui.discoverOrgs}
             </button>
             {prepared ? (
               <ChoiceList
@@ -638,26 +650,24 @@ export function AccountForm({
                 disabled={busy}
               />
             ) : null}
-            {errors.choice ? <p className="form-error">{errors.choice}</p> : null}
+            {errors.choice ? <p className="form-error">{ui.draftErrors[errors.choice]}</p> : null}
           </div>
         ) : null}
 
         {draft.provider === "openai_platform" ? (
           <label className="field">
-            <span className="field__label">OpenAI 组织 ID</span>
+            <span className="field__label">{ui.openaiOrgId}</span>
             <input
               type="text"
               autoComplete="off"
               spellCheck={false}
               autoCapitalize="off"
-              placeholder={original ? "留空保留已保存的组织（不显示）" : "org-…"}
+              placeholder={original ? ui.orgKeepPlaceholder : "org-…"}
               value={draft.organizationId}
               onChange={(e) => update({ organizationId: e.target.value })}
             />
-            <small className="field__help">
-              在 platform.openai.com 的组织设置中查看（org- 开头）。余额读取绑定到这个组织；服务器不会回显已保存的组织 ID。
-            </small>
-            {errors.organization ? <p className="form-error">{errors.organization}</p> : null}
+            <small className="field__help">{ui.openaiOrgHelp}</small>
+            {errors.organization ? <p className="form-error">{ui.draftErrors[errors.organization]}</p> : null}
           </label>
         ) : null}
 
@@ -665,11 +675,11 @@ export function AccountForm({
 
         {set && needsSecret(kind) ? (
           <label className="field">
-            <span className="field__label">{KIND_LABELS[kind]}</span>
+            <span className="field__label">{kindLabel(kind, lang)}</span>
             <input
               {...SECRET_INPUT_PROPS}
               value={draft.secret}
-              placeholder={sameSecretKind ? "留空保留现有凭据" : undefined}
+              placeholder={sameSecretKind ? ui.keepSecretPlaceholder : undefined}
               onChange={(e) => {
                 update({ secret: e.target.value });
                 // A credits discovery read the previous bearer: its choice no longer applies.
@@ -677,16 +687,16 @@ export function AccountForm({
               }}
             />
             {kind === "api_key" ? (
-              <small className="field__help">API key 只在本地保存，不会启用订阅额度或余额读取。</small>
+              <small className="field__help">{ui.apiKeyHelp}</small>
             ) : null}
-            {errors.secret ? <p className="form-error">{errors.secret}</p> : null}
+            {errors.secret ? <p className="form-error">{ui.draftErrors[errors.secret]}</p> : null}
           </label>
         ) : null}
 
         {credits ? (
           <fieldset className="field">
-            <legend className="field__label">Claude credits 余额</legend>
-            <p className="field__help">{CREDITS_HELP}</p>
+            <legend className="field__label">{ui.creditsLegend}</legend>
+            <p className="field__help">{ui.creditsHelp}</p>
             <label className="check">
               <input
                 type="radio"
@@ -694,7 +704,7 @@ export function AccountForm({
                 checked={draft.credits === "none"}
                 onChange={() => update({ credits: "none", choiceId: null })}
               />
-              <span>不读取 credits 余额</span>
+              <span>{ui.dontReadCredits}</span>
             </label>
             {canKeepCredits(draft, original) ? (
               <label className="check">
@@ -704,7 +714,7 @@ export function AccountForm({
                   checked={draft.credits === "keep"}
                   onChange={() => update({ credits: "keep", choiceId: null })}
                 />
-                <span>保留已保存的组织（不显示组织 ID）</span>
+                <span>{ui.keepSavedOrg}</span>
               </label>
             ) : null}
             <button
@@ -713,10 +723,10 @@ export function AccountForm({
               onClick={runPrepare}
               disabled={preparing || busy || !creditsReady}
             >
-              {preparing ? "正在读取…" : creditsSaved ? "发现组织（使用已保存的登录）" : "发现组织"}
+              {preparing ? ui.loading : creditsSaved ? ui.discoverWithSavedLogin : ui.discoverOrgs}
             </button>
             {needsSecret(kind) && !creditsSaved ? (
-              <small className="field__help">发现时会发送上面输入的令牌；保存时需使用同一个令牌。</small>
+              <small className="field__help">{ui.discoveryTokenHelp}</small>
             ) : null}
             {prepared && prepared.kind === "claude_organization" ? (
               <ChoiceList
@@ -726,7 +736,7 @@ export function AccountForm({
                 disabled={busy}
               />
             ) : null}
-            {errors.credits ? <p className="form-error">{errors.credits}</p> : null}
+            {errors.credits ? <p className="form-error">{ui.draftErrors[errors.credits]}</p> : null}
           </fieldset>
         ) : null}
 
@@ -740,9 +750,9 @@ export function AccountForm({
         ) : null}
 
         <fieldset className="field">
-          <legend className="field__label">基本信息</legend>
+          <legend className="field__label">{ui.basics}</legend>
           <label className="field">
-            <span className="field__label">名称</span>
+            <span className="field__label">{ui.name}</span>
             <input
               type="text"
               autoComplete="off"
@@ -751,10 +761,10 @@ export function AccountForm({
               value={draft.label}
               onChange={(e) => update({ label: e.target.value })}
             />
-            {errors.label ? <p className="form-error">{errors.label}</p> : null}
+            {errors.label ? <p className="form-error">{ui.draftErrors[errors.label]}</p> : null}
           </label>
           <label className="field">
-            <span className="field__label">刷新间隔（秒）</span>
+            <span className="field__label">{ui.interval}</span>
             <input
               type="text"
               inputMode="numeric"
@@ -762,26 +772,24 @@ export function AccountForm({
               value={draft.interval}
               onChange={(e) => update({ interval: e.target.value })}
             />
-            <small className="field__help">
-              30–3600{floor ? `；${providerName(draft.provider)} 最少按 ${floor} 秒刷新` : ""}
-            </small>
-            {errors.interval ? <p className="form-error">{errors.interval}</p> : null}
+            <small className="field__help">{ui.intervalHelp(providerName(draft.provider, lang), floor)}</small>
+            {errors.interval ? <p className="form-error">{ui.draftErrors[errors.interval]}</p> : null}
           </label>
           <label className="check">
             <input type="checkbox" checked={draft.enabled} onChange={(e) => update({ enabled: e.target.checked })} />
-            <span>启用</span>
+            <span>{ui.enable}</span>
           </label>
         </fieldset>
 
         {confirming ? (
           <div className="rule-note rule-note--warn" role="alert">
-            <p>将替换/移除现有凭据引用？旧值不会显示。只删除本工具保存的旧密钥；外部登录文件不会被删除。</p>
+            <p>{ui.replaceConfirm}</p>
             <p className="acct-form__confirm">
               <button type="button" className="text-btn text-btn--danger" disabled={busy} onClick={() => void submit()}>
-                确认
+                {ui.confirm}
               </button>
               <button type="button" className="text-btn" onClick={() => setConfirming(false)}>
-                取消
+                {ui.cancel}
               </button>
             </p>
           </div>
@@ -789,7 +797,7 @@ export function AccountForm({
 
         {error ? (
           <p className="form-error" role="alert">
-            {error}
+            {formErrorText(error, ui, lang)}
           </p>
         ) : null}
 
@@ -800,10 +808,10 @@ export function AccountForm({
             disabled={busy || preparing || confirming}
             onClick={() => void submit()}
           >
-            {busy ? "正在保存…" : original ? "保存" : "添加账号"}
+            {busy ? ui.saving : original ? ui.save : ui.addAccount}
           </button>
           <button type="button" className="button button--quiet" onClick={cancel} disabled={busy}>
-            取消
+            {ui.cancel}
           </button>
         </div>
       </form>

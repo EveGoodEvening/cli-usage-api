@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AccountView } from "../types";
+import { useI18n } from "../i18n";
 import { orderedMetrics } from "../semantics";
 import { sharedNotes } from "../view";
 import { AccountGroup, GRANTS_KEY, rowKey } from "./AccountGroup";
@@ -51,10 +52,11 @@ export function Board({
   empty?: BoardEmpty;
   onShowAll?: () => void;
 }) {
+  const { lang, ui } = useI18n();
   const [rows, setRows] = useState<Set<string>>(() => new Set());
   const [facts, setFacts] = useState<Set<string>>(() => new Set());
   const live = useMemo(() => liveKeys(all), [all]);
-  const notes = useMemo(() => sharedNotes(views), [views]);
+  const notes = useMemo(() => sharedNotes(views, lang), [views, lang]);
   const shared = useMemo(() => new Set(notes.keys()), [notes]);
 
   useEffect(() => {
@@ -69,13 +71,13 @@ export function Board({
       <div className="board-empty">
         {empty === "attention" ? (
           <p>
-            没有需要留意的账号。
+            {ui.noAttention}
             <button type="button" className="text-btn" onClick={onShowAll}>
-              查看全部
+              {ui.showAll}
             </button>
           </p>
         ) : (
-          <p>这个服务下没有账号。</p>
+          <p>{ui.noAccountsForProvider}</p>
         )}
       </div>
     );
@@ -84,11 +86,11 @@ export function Board({
   return (
     <div className="board">
       {notes.size ? (
-        <ul className="board__notes" aria-label="共同说明">
+        <ul className="board__notes" aria-label={ui.sharedNotes}>
           {[...notes].map(([note, n]) => (
             <li key={note}>
               {note}
-              <span className="board__count"> · {n} 个账号</span>
+              <span className="board__count">{ui.accountsCount(n)}</span>
             </li>
           ))}
         </ul>

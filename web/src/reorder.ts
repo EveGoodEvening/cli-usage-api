@@ -2,6 +2,9 @@
 // only source of truth; these compute a local, optimistic permutation that is
 // committed as a whole with PUT /api/v1/accounts/order.
 
+import type { Lang } from "./types";
+import { UI } from "./i18n/ui";
+
 /** A copy of `list` with the item at `from` moved to `to` (clamped). Out-of-range `from` is a no-op copy. */
 export function move<T>(list: readonly T[], from: number, to: number): T[] {
   const copy = list.slice();
@@ -54,9 +57,9 @@ export function sameOrder(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((id, i) => id === b[i]);
 }
 
-/** "第 2 / 5 个" for a zero-based index. */
-export function positionLabel(index: number, total: number): string {
-  return `第 ${index + 1} / ${total} 个`;
+/** "第 2 / 5 个" ("2 of 5") for a zero-based index. */
+export function positionLabel(index: number, total: number, lang: Lang = "zh"): string {
+  return UI[lang].position(index + 1, total);
 }
 
 /**

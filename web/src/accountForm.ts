@@ -9,6 +9,7 @@ import type {
   AccountConfig,
   CreateAccountBody,
   CredentialKind,
+  Lang,
   PrepareBody,
   ProviderId,
   SourceBody,
@@ -16,6 +17,7 @@ import type {
   UpdateAccountBody,
 } from "./types";
 import { CREDENTIAL_LABELS, PROVIDER_ORDER, providerInfo } from "./semantics";
+import { UI, type DraftErrorKey } from "./i18n/ui";
 
 /** Display order (accounts.KINDS). */
 const KIND_ORDER: CredentialKind[] = [
@@ -56,8 +58,8 @@ export function formProviders(): ProviderId[] {
 
 const PROVIDER_FALLBACK_NAMES: Partial<Record<ProviderId, string>> = { openai_platform: "OpenAI Platform" };
 
-export function providerName(provider: ProviderId): string {
-  const name = providerInfo(provider).name;
+export function providerName(provider: ProviderId, lang: Lang = "zh"): string {
+  const name = providerInfo(provider, lang).name;
   return name === provider ? (PROVIDER_FALLBACK_NAMES[provider] ?? provider) : name;
 }
 
@@ -105,26 +107,21 @@ export function creditsApply(provider: ProviderId, kind: CredentialKind | null):
   return provider === "claude_subscription" && (kind === "claude_code_file" || kind === "manual_bearer");
 }
 
-export const KIND_LABELS: Record<CredentialKind, string> = {
-  openai_platform_session: "OpenAI Platform 会话密钥",
-  ...CREDENTIAL_LABELS,
-} as Record<CredentialKind, string>;
+/** zh credential labels; kindLabel() has every language. */
+export const KIND_LABELS: Record<CredentialKind, string> = { ...CREDENTIAL_LABELS } as Record<CredentialKind, string>;
+
+export function kindLabel(kind: CredentialKind, lang: Lang = "zh"): string {
+  return UI[lang].credentialLabels[kind];
+}
 
 /** Local format check; the server applies the same rule (domain.openai_organization_id). */
 export const OPENAI_ORGANIZATION_PATTERN = /^org-[A-Za-z0-9]{8,64}$/;
 
-export const STORAGE_LABELS: Record<StorageClass, string> = {
-  external_file: "外部登录文件",
-  session: "仅本次会话",
-  keyring: "加密密钥环",
-  none: "无凭据",
-};
+/** zh storage labels (UI.<lang>.storageLabels has every language). */
+export const STORAGE_LABELS: Record<StorageClass, string> = UI.zh.storageLabels;
 
-export const DEFAULT_PATH_HELP: Partial<Record<CredentialKind, string>> = {
-  claude_code_file: "$CLAUDE_CONFIG_DIR/.credentials.json，未设置时 ~/.claude/.credentials.json",
-  codex_auth_file: "$CODEX_HOME/auth.json，未设置时 ~/.codex/auth.json",
-  grok_auth_file: "$GROK_HOME/auth.json，未设置时 ~/.grok/auth.json",
-};
+/** zh default-path help (UI.<lang>.defaultPathHelp has every language). */
+export const DEFAULT_PATH_HELP: Partial<Record<CredentialKind, string>> = UI.zh.defaultPathHelp;
 
 export function referenceBasename(kind: CredentialKind): string {
   return kind === "claude_code_file" ? ".credentials.json" : "auth.json";
@@ -283,7 +280,8 @@ export type DraftField =
   | "persist"
   | "organization"
   | "credits";
-export type DraftErrors = Partial<Record<DraftField, string>>;
+/** Error keys, rendered at display time (UI.<lang>.draftErrors), so they follow a language switch. */
+export type DraftErrors = Partial<Record<DraftField, DraftErrorKey>>;
 
 function secretRequired(draft: Draft, original: AccountConfig | null): boolean {
   return needsSecret(draft.kind) && original?.credential_kind !== draft.kind;
@@ -292,42 +290,42 @@ function secretRequired(draft: Draft, original: AccountConfig | null): boolean {
 export function validateDraft(draft: Draft, original: AccountConfig | null = null): DraftErrors {
   const errors: DraftErrors = {};
   const label = draft.label.trim();
-  if (!label) errors.label = "名称不能为空。";
-  else if ([...label].length > MAX_LABEL) errors.label = `名称最多 ${MAX_LABEL} 个字符。`;
+  if (!label) errors.label = "label_empty";
+  else if ([...label].length > MAX_LABEL) errors.label = "label_long";
   const interval = draft.interval.trim();
   const seconds = Number(interval);
   if (!/^\d+$/.test(interval) || seconds < MIN_INTERVAL || seconds > MAX_INTERVAL) {
-    errors.interval = "刷新间隔必须是 30 到 3600 之间的整数。";
+    errors.interval = "interval";
   }
   if (draft.provider === "openai_platform") {
     const organization = draft.organizationId.trim();
     if (organization === "" ? !draft.editing : !OPENAI_ORGANIZATION_PATTERN.test(organization)) {
-      errors.organization = "请填写 OpenAI 组织 ID：org- 加 8–64 个字母或数字。";
+      errors.organization = "organization";
     }
   }
   if (creditsSection(draft, original)) {
     if (draft.credits === "select" && (draft.prepareId === null || draft.choiceId === null)) {
-      errors.credits = "请先发现组织并明确选择，或选择“不读取 credits 余额”。";
+      errors.credits = "credits_choose";
     } else if (draft.credits === "keep" && !canKeepCredits(draft, original)) {
-      errors.credits = "登录已变化：请重新发现并选择组织，或选择“不读取 credits 余额”。";
+      errors.credits = "credits_changed";
     }
   }
   if (draft.source !== "set") return errors;
   if (isFileKind(draft.kind) && !needsPrepare(draft.kind) && draft.reference === "custom") {
     if (!validReference(draft.kind, draft.path.trim())) {
-      errors.reference = `请填写服务器上 ${referenceBasename(draft.kind)} 的绝对路径（不含 .. 或 //）。`;
+      errors.reference = draft.kind === "claude_code_file" ? "reference_credentials" : "reference_auth";
     }
   }
   if (needsPrepare(draft.kind) && (draft.prepareId === null || draft.choiceId === null)) {
-    errors.choice = "请先读取并明确选择。";
+    errors.choice = "choice";
   }
   if (needsSecret(draft.kind)) {
-    if (draft.secret === "" && secretRequired(draft, original)) errors.secret = "请输入凭据。";
+    if (draft.secret === "" && secretRequired(draft, original)) errors.secret = "secret";
     else if (draft.kind === "openai_platform_session" && /^\s*sk-/i.test(draft.secret)) {
-      errors.secret = "API key（sk-…）不能读取余额：请粘贴 platform.openai.com 的会话密钥。";
+      errors.secret = "secret_api_key";
     }
   }
-  if (secretStored(draft) && draft.persist === null) errors.persist = "请选择凭据保存方式。";
+  if (secretStored(draft) && draft.persist === null) errors.persist = "persist";
   return errors;
 }
 
@@ -339,11 +337,9 @@ export function secretStored(draft: Draft): boolean {
 }
 
 /** The prepare-reference validation, before 读取登录范围 is allowed. */
-export function prepareReferenceError(draft: Draft): string | null {
+export function prepareReferenceError(draft: Draft): DraftErrorKey | null {
   if (draft.kind !== "grok_auth_file" || draft.reference !== "custom") return null;
-  return validReference(draft.kind, draft.path.trim())
-    ? null
-    : "请填写服务器上 auth.json 的绝对路径（不含 .. 或 //）。";
+  return validReference(draft.kind, draft.path.trim()) ? null : "reference_auth";
 }
 
 /** The prepaid-credits part of a Claude subscription source; nothing when none was or will be set. */
@@ -491,4 +487,5 @@ export function saveUncertain(kind: string): boolean {
   return kind === "timeout" || kind === "network" || kind === "invalid_response";
 }
 
-export const SAVE_UNCERTAIN_NOTE = "服务器可能已经保存；已重新载入账号列表，请确认后再决定是否重试。";
+/** zh text (UI.<lang>.saveUncertain has every language). */
+export const SAVE_UNCERTAIN_NOTE = UI.zh.saveUncertain;

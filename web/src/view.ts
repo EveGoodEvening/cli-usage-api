@@ -1,14 +1,22 @@
 // Pure view planning for an account group: which rows explain themselves and
 // which repeated explanation is shown once for the whole group.
 
-import type { AccountView, Metric } from "./types";
-import { ROUNDED_NOTE } from "./format";
-import { displayedMetrics, hoistedDetail, metricValue, nestedMetricIds, orderedMetrics } from "./semantics";
+// Every note is a detail rendered in the page language first; the grouping then
+// compares those texts, exactly as before i18n.
+
+import type { AccountView, Lang, Metric } from "./types";
+import { roundedNote } from "./format";
+import { renderText } from "./i18n/render";
+import {
+  displayedMetrics,
+  hoistedDetail,
+  metricValue,
+  nestedMetricIds,
+  orderedMetrics,
+  withoutGrokMissing,
+} from "./semantics";
 
 export const TOTAL_BALANCE_ID = "claude.platform.total_balance";
-
-/** The Grok provider's generic missing-usage sentence (providers/grok.py MISSING_DETAIL). */
-export const GROK_MISSING_DETAIL = "Usage is unavailable in this response; missing does not mean zero.";
 
 export interface RowPlan {
   id: string;
@@ -46,24 +54,24 @@ export function isBalanceRowId(id: string): boolean {
  * the offline-demo provenance of a Console snapshot (which `hoistedDetail`
  * declines once a balance is ready) when every metric carries that same note.
  */
-export function accountNote(view: AccountView): string | null {
-  const hoisted = hoistedDetail(view);
+export function accountNote(view: AccountView, lang: Lang = "zh"): string | null {
+  const hoisted = hoistedDetail(view, lang);
   if (hoisted) return hoisted;
   const metrics = displayedMetrics(view.snapshot);
   if (view.account.provider !== "claude_platform" || metrics.length === 0) return null;
   if (!metrics.every((m) => m.source.kind === "offline_demo")) return null;
-  const details = new Set(metrics.map((m) => m.detail));
+  const details = new Set(metrics.map((m) => renderText(m.detail, lang)));
   if (details.size !== 1) return null;
   const [only] = details;
   return only ?? null;
 }
 
-export function planRows(view: AccountView): { rows: RowPlan[]; groupNote: string | null } {
+export function planRows(view: AccountView, lang: Lang = "zh"): { rows: RowPlan[]; groupNote: string | null } {
   const snapshot = view.snapshot;
   const ordered = orderedMetrics(view);
   const nested = nestedMetricIds(ordered.flatMap((r) => (r.metric ? [r.metric] : [])));
   const nestedOrder = ordered.filter((r) => nested.has(r.id)).map((r) => r.id);
-  const hoisted = accountNote(view);
+  const hoisted = accountNote(view, lang);
   const provider = view.account.provider;
   const grok = provider === "grok_subscription";
   const mismatch = snapshot?.diagnostic?.code === "balance_mismatch";
@@ -73,21 +81,23 @@ export function planRows(view: AccountView): { rows: RowPlan[]; groupNote: strin
   const rows: RowPlan[] = ordered.map(({ id, metric }) => {
     const index = nestedOrder.indexOf(id);
     const branch = index < 0 ? null : index === nestedOrder.length - 1 ? "last" : "mid";
-    let detail = metric?.detail ?? null;
+    let detail = renderText(metric?.detail, lang);
     if (detail && mismatch && id === TOTAL_BALANCE_ID) {
       // The exact signed difference stays on the total row.
       keep.add(id);
-    } else if (detail) {
-      const missing = !metric || metricValue(metric).kind === "missing";
-      // Grok's 未知 placeholder already says "missing is not zero"; any other
-      // note (server period, non-unified caveat) still shows, as in the TUI.
-      if (grok && missing) detail = detail.replace(GROK_MISSING_DETAIL, "").trim() || null;
+    } else if (detail && metric) {
+      const missing = metricValue(metric).kind === "missing";
+      // Grok's 未知 placeholder already says "missing is not zero" (the
+      // grok.missing message is dropped structurally); any other note (server
+      // period, non-unified caveat) still shows, as in the TUI.
+      if (grok && missing) detail = withoutGrokMissing(metric, lang);
       if (!(base || missing) || detail === hoisted) detail = null;
     }
     // Cents rounding of an exact server amount is always stated (data stays exact).
     const value = metric ? metricValue(metric) : null;
     if (value?.kind === "exact" && value.changed) {
-      detail = detail ? `${detail} · ${ROUNDED_NOTE}` : ROUNDED_NOTE;
+      const note = roundedNote(lang);
+      detail = detail ? `${detail} · ${note}` : note;
     }
     return { id, metric, branch, detail };
   });
@@ -112,12 +122,12 @@ export function planRows(view: AccountView): { rows: RowPlan[]; groupNote: strin
 }
 
 /** Every board note an account would show: subline, group note and row notes. */
-function accountNotes(view: AccountView): Set<string> {
+function accountNotes(view: AccountView, lang: Lang): Set<string> {
   const notes = new Set<string>();
-  const hoisted = accountNote(view);
+  const hoisted = accountNote(view, lang);
   if (hoisted) notes.add(hoisted);
   const mismatch = view.snapshot?.diagnostic?.code === "balance_mismatch";
-  const { rows, groupNote } = planRows(view);
+  const { rows, groupNote } = planRows(view, lang);
   if (groupNote) notes.add(groupNote);
   for (const row of rows) {
     if (row.detail && !(mismatch && row.id === TOTAL_BALANCE_ID)) notes.add(row.detail);
@@ -130,10 +140,10 @@ function accountNotes(view: AccountView): Set<string> {
  * carry each. The board states them once; each group then omits them. A
  * balance mismatch difference is account-specific and never shared.
  */
-export function sharedNotes(views: AccountView[]): Map<string, number> {
+export function sharedNotes(views: AccountView[], lang: Lang = "zh"): Map<string, number> {
   const counts = new Map<string, number>();
   for (const view of views) {
-    for (const note of accountNotes(view)) counts.set(note, (counts.get(note) ?? 0) + 1);
+    for (const note of accountNotes(view, lang)) counts.set(note, (counts.get(note) ?? 0) + 1);
   }
   return new Map([...counts].filter(([, n]) => n >= 2));
 }

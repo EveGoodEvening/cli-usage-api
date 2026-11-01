@@ -4,7 +4,9 @@
 // exact money (user decision, PLAN.md); the data itself is never rounded.
 // Displayed amounts group integer digits with commas (domain.group_thousands).
 
-import type { ExactMoney, Money } from "./types";
+import type { ExactMoney, Lang, Money } from "./types";
+import { plain, type MessageKey } from "./i18n/catalog";
+import { UI } from "./i18n/ui";
 
 export const UNKNOWN = "—";
 
@@ -153,8 +155,10 @@ export function creditsText(value: string | null | undefined): string {
   return rounded ? `${rounded.text} credits` : UNKNOWN;
 }
 
-/** Note shown whenever cents rounding changed an exact server amount (app.ROUNDED_NOTE). */
-export const ROUNDED_NOTE = "已舍入到分";
+/** Note shown whenever cents rounding changed an exact server amount (catalog value.rounded). */
+export function roundedNote(lang: Lang = "zh"): string {
+  return plain("value.rounded", lang);
+}
 
 /**
  * An exact money amount at cents, e.g. {amount: "3.0700000000000003",
@@ -240,8 +244,12 @@ export function parseTime(value: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-/** Duration in the TUI's compact vocabulary: "2天3小时", "5小时12分", "4分钟", "9秒". */
-export function span(totalSeconds: number, opts: { precise?: boolean; coarse?: boolean } = {}): string {
+/** Duration in the TUI's compact vocabulary: "2天3小时", "5小时12分", "4分钟", "9秒" (en "2d 3h", "4m 05s"). */
+export function span(
+  totalSeconds: number,
+  opts: { precise?: boolean; coarse?: boolean } = {},
+  lang: Lang = "zh",
+): string {
   let seconds = Math.max(0, Math.floor(totalSeconds));
   const days = Math.floor(seconds / 86400);
   seconds -= days * 86400;
@@ -249,45 +257,65 @@ export function span(totalSeconds: number, opts: { precise?: boolean; coarse?: b
   seconds -= hours * 3600;
   const minutes = Math.floor(seconds / 60);
   seconds -= minutes * 60;
-  if (days) return hours && !opts.coarse ? `${days}天${hours}小时` : `${days}天`;
-  if (hours) return minutes && !opts.coarse ? `${hours}小时${minutes}分` : `${hours}小时`;
-  if (minutes) {
-    return opts.precise && seconds ? `${minutes}分${String(seconds).padStart(2, "0")}秒` : `${minutes}分钟`;
+  if (days) {
+    return hours && !opts.coarse
+      ? plain("time.span.d_h", lang, { d: days, h: hours })
+      : plain("time.span.d", lang, { d: days });
   }
-  return `${seconds}秒`;
+  if (hours) {
+    return minutes && !opts.coarse
+      ? plain("time.span.h_m", lang, { h: hours, m: minutes })
+      : plain("time.span.h", lang, { h: hours });
+  }
+  if (minutes) {
+    return opts.precise && seconds
+      ? plain("time.span.m_s", lang, { m: minutes, s: seconds })
+      : plain("time.span.m", lang, { m: minutes });
+  }
+  return plain("time.span.s", lang, { s: seconds });
 }
 
-export const AWAITING_REFRESH = "等待刷新";
+export const AWAITING_REFRESH = UI.zh.awaitingRefresh;
 
 /** Countdown to a deadline; a passed deadline waits for data, it never resets anything. */
-export function relativeUntil(target: number, now: number, precise = false): string {
+export function relativeUntil(target: number, now: number, precise = false, lang: Lang = "zh"): string {
   const seconds = Math.floor((target - now) / 1000);
-  if (seconds <= 0) return AWAITING_REFRESH;
-  return `${span(seconds, { precise })}后`;
+  if (seconds <= 0) return UI[lang].awaitingRefresh;
+  return plain("time.in", lang, { span: span(seconds, { precise }, lang) });
 }
 
 /** Age of an observation: "刚刚" under a minute. */
-export function relativeAge(since: number, now: number): string {
+export function relativeAge(since: number, now: number, lang: Lang = "zh"): string {
   const seconds = Math.max(0, Math.floor((now - since) / 1000));
-  return seconds < 60 ? "刚刚" : `${span(seconds)}前`;
+  return seconds < 60 ? plain("time.just_now", lang) : plain("time.ago", lang, { span: span(seconds, {}, lang) });
 }
 
-const WEEKDAYS = "日一二三四五六";
+/** Weekday keys by Date.getDay() (Sunday first). */
+const WEEKDAYS: MessageKey[] = [
+  "time.weekday.sun",
+  "time.weekday.mon",
+  "time.weekday.tue",
+  "time.weekday.wed",
+  "time.weekday.thu",
+  "time.weekday.fri",
+  "time.weekday.sat",
+];
+const NEARBY: MessageKey[] = ["time.yesterday", "time.today", "time.tomorrow"];
 
 function pad(n: number): string {
   return String(n).padStart(2, "0");
 }
 
 /** "今天 14:00", "明天 09:30", "周五 12:00", "11-03 12:00", "2027-01-02 12:00" (local). */
-export function shortLocal(ms: number, now: number): string {
+export function shortLocal(ms: number, now: number, lang: Lang = "zh"): string {
   const d = new Date(ms);
   const current = new Date(now);
   if (Number.isNaN(d.getTime())) return UNKNOWN;
   const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((startOf(d) - startOf(current)) / 86400000);
   const clock = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  if (days >= -1 && days <= 1) return `${["昨天", "今天", "明天"][days + 1]} ${clock}`;
-  if (days > 1 && days < 7) return `周${WEEKDAYS[d.getDay()]} ${clock}`;
+  if (days >= -1 && days <= 1) return plain(NEARBY[days + 1]!, lang, { clock });
+  if (days > 1 && days < 7) return plain(WEEKDAYS[d.getDay()]!, lang, { clock });
   const md = `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   return d.getFullYear() === current.getFullYear()
     ? `${md} ${clock}`
@@ -339,10 +367,8 @@ export function fullLocalZoned(ms: number | null): string {
 }
 
 /** Hover text for a time: local time with zone and offset, then the raw UTC value. */
-export function timeTitle(raw: string | null | undefined, ms: number | null, prefix = ""): string {
+export function timeTitle(raw: string | null | undefined, ms: number | null, prefix = "", lang: Lang = "zh"): string {
   if (ms === null || Number.isNaN(new Date(ms).getTime())) return `${prefix}${UNKNOWN}`;
-  const zone = browserZone();
-  const offset = utcOffset(ms);
   const utc = typeof raw === "string" && raw ? raw : new Date(ms).toISOString();
-  return `${prefix}本地 ${fullLocal(ms)}（${zone ? `${zone}，${offset}` : offset}）\nUTC ${utc}`;
+  return UI[lang].timeTitle(prefix, fullLocal(ms), browserZone(), utcOffset(ms), utc);
 }

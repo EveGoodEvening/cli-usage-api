@@ -29,6 +29,7 @@ from cli_usage_api.domain import (
     SourceKind,
     SourceRef,
     TransportError,
+    metric_label_msg,
 )
 from cli_usage_api.providers.codex import CodexProvider
 from cli_usage_api.scheduler import Scheduler, freshness
@@ -307,10 +308,13 @@ async def test_exponential_backoff_cap_and_success_reset(state):
     "state", [FetchState.AUTH_REQUIRED, FetchState.PERMISSION_DENIED, FetchState.UNCONFIGURED]
 )
 async def test_auth_suspends_until_explicit_reconnect_or_update(state):
-    scheduler, clock, provider, _, _ = setup()
+    scheduler, clock, provider, _, published = setup()
     provider.results = [TransportError(state, state.value), TransportError(state, state.value)]
     await scheduler.start()
     await settle()
+    # Unobserved rows carry catalog labels and a code-only diagnostic on the wire.
+    assert all(row.label == metric_label_msg(row.id) for row in published[-1].metrics)
+    assert published[-1].to_dict()["diagnostic"] == {"code": state.value}
     await clock.advance(10000)
     assert len(provider.calls) == 1
     await scheduler.refresh()

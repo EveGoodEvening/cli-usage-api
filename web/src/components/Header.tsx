@@ -1,13 +1,16 @@
 import type { ReactNode, RefObject } from "react";
 import type { AccountView, ApiMode } from "../types";
 import { browserZone, relativeAge, timeTitle, utcOffset } from "../format";
+import { useI18n } from "../i18n";
 import { accountHealth } from "../semantics";
 import { AccountsIcon, MoreIcon, RefreshIcon } from "./icons";
 
 export function DemoBadge() {
+  const { ui } = useI18n();
   return (
-    <span className="badge" title="离线合成演示数据，不代表任何真实账号">
-      演示<span className="badge__more"> · 合成数据</span>
+    <span className="badge" title={ui.demoBadgeTitle}>
+      {ui.demoBadge}
+      <span className="badge__more">{ui.demoBadgeMore}</span>
     </span>
   );
 }
@@ -24,6 +27,7 @@ export function Status({
   clientNow: number;
   className: string;
 }) {
+  const { lang, ui } = useI18n();
   let errors = 0;
   let warns = 0;
   for (const view of views) {
@@ -35,31 +39,34 @@ export function Status({
   if (errors) {
     parts.push(
       <span className="is-error">
-        ● <span className="num">{errors}</span> 异常
+        ● <span className="num">{errors}</span>
+        {ui.statusErrors(errors)}
       </span>,
     );
   }
   if (warns) {
     parts.push(
       <span className="is-warn">
-        ● <span className="num">{warns}</span> 留意
+        ● <span className="num">{warns}</span>
+        {ui.statusWarns(warns)}
       </span>,
     );
   }
   parts.push(
     <>
-      <span className="num">{views.length}</span> 个账号
+      <span className="num">{views.length}</span>
+      {ui.statusAccounts(views.length)}
     </>,
   );
   if (receivedAt !== null) {
     parts.push(
       <>
-        更新于{" "}
+        {ui.updated}{" "}
         <time
           dateTime={new Date(receivedAt).toISOString()}
-          title={timeTitle(new Date(receivedAt).toISOString(), receivedAt, "页面读取 ")}
+          title={timeTitle(new Date(receivedAt).toISOString(), receivedAt, ui.prefixPageRead, lang)}
         >
-          {relativeAge(receivedAt, clientNow)}
+          {relativeAge(receivedAt, clientNow, lang)}
         </time>
       </>,
     );
@@ -101,6 +108,7 @@ export function Header({
   accountsOpen: boolean;
   onAccounts: () => void;
 }) {
+  const { ui } = useI18n();
   const zone = browserZone();
   const offset = utcOffset(now);
   return (
@@ -112,7 +120,7 @@ export function Header({
         {status}
         <span
           className="header__tz num"
-          title={`时区 ${zone ? `${zone}（${offset}）` : offset}`}
+          title={ui.timezoneTitle(zone, offset)}
         >
           {offset}
         </span>
@@ -120,9 +128,9 @@ export function Header({
           type="button"
           className="icon-btn"
           onClick={onAccounts}
-          aria-label="账号管理"
+          aria-label={ui.manageAccounts}
           aria-pressed={accountsOpen}
-          title="账号管理"
+          title={ui.manageAccounts}
         >
           <AccountsIcon />
         </button>
@@ -131,8 +139,8 @@ export function Header({
           className="icon-btn"
           onClick={onReload}
           disabled={loading}
-          aria-label="重新读取"
-          title="刷新"
+          aria-label={ui.reload}
+          title={ui.refresh}
         >
           <span className={loading ? "spin" : undefined}>
             <RefreshIcon />
@@ -143,7 +151,7 @@ export function Header({
             type="button"
             className="icon-btn"
             ref={menuButton}
-            aria-label="菜单"
+            aria-label={ui.menu}
             aria-haspopup="dialog"
             aria-expanded={menuOpen}
             onClick={onMenu}
@@ -158,9 +166,10 @@ export function Header({
 }
 
 export function DemoStrip() {
+  const { ui } = useI18n();
   return (
     <div className="strip strip--demo">
-      <p className="col">离线合成演示：数字来自内置虚构样例，不代表任何真实账号，也不能证明实时额度可用。</p>
+      <p className="col">{ui.demoStrip}</p>
     </div>
   );
 }

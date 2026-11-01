@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from cli_usage_api.domain import ExactMoney, Money, ProviderId, Snapshot
+from cli_usage_api.domain import ExactMoney, Money, ProviderId, Snapshot, _encode
 
 LOGGER = logging.getLogger("cli_usage_api.debug")
 LOGGER.propagate = False
@@ -282,9 +282,9 @@ def snapshot(provider: ProviderId, result: Snapshot) -> None:
         metrics.append(
             {
                 "id": metric.id,
-                "label": metric.label,
+                "label": _encode(metric.label),
                 "state": metric.state.value,
-                "detail": metric.detail,
+                "detail": _encode(metric.detail),
                 "quota": None
                 if quota is None
                 else {

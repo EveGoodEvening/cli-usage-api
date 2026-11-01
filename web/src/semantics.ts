@@ -1,26 +1,48 @@
 // Domain meaning shared by every view. Mirrors src/cli_usage_api/app.py where the
 // TUI already settled a rule (labels, Grok aggregate naming, nesting, hoisting).
 
-import type { AccountView, Dashboard, FetchState, Metric, ProviderId, Snapshot } from "./types";
+import type { AccountView, Dashboard, FetchState, Lang, Metric, ProviderId, Snapshot } from "./types";
 import { exactMoneyCents, overagePercent, parseTime } from "./format";
+import { hasKey } from "./i18n/catalog";
+import { renderText, tr, withoutKey } from "./i18n/render";
+import { UI } from "./i18n/ui";
 
-export const METRIC_LABELS: Record<string, string> = {
-  "claude.subscription.five_hour": "Claude 5h 用量",
-  "claude.subscription.weekly": "Claude 每周用量",
-  "claude.subscription.fable_weekly": "Claude Fable 每周用量",
-  "claude.platform.purchased_balance": "购买余额",
-  "claude.platform.promotional_balance": "赠送余额",
-  "claude.platform.total_balance": "总余额",
-  "codex.subscription.weekly": "Codex weekly (7d)",
-  "codex.subscription.five_hour": "Codex 5h",
-  "codex.subscription.credits": "Codex credits 余额",
-  "claude.subscription.credit_balance": "Claude credits 余额",
-  "openai.platform.available_balance": "OpenAI 可用余额",
-  "openai.platform.paid_available_balance": "OpenAI 付费余额",
-  "grok.subscription.shared_pool": "Grok 共享池",
-  "grok.product.build": "GrokBuild",
-  "grok.product.chat": "GrokChat",
-};
+/** The Grok provider's generic missing-usage message (providers/grok.py MISSING_KEY). */
+export const GROK_MISSING_KEY = "grok.missing";
+
+/**
+ * A known metric's dashboard label: the web-only short Console label, else the
+ * shared metric label. Null for an id the catalog does not name.
+ */
+export function knownLabel(id: string, lang: Lang = "zh"): string | null {
+  const short = `metric_short.${id}`;
+  if (hasKey(short)) return tr(short, lang);
+  const key = `metric.${id}`;
+  return hasKey(key) ? tr(key, lang) : null;
+}
+
+const DISPLAYED_LABEL_IDS = [
+  "claude.subscription.five_hour",
+  "claude.subscription.weekly",
+  "claude.subscription.fable_weekly",
+  "claude.platform.purchased_balance",
+  "claude.platform.promotional_balance",
+  "claude.platform.total_balance",
+  "codex.subscription.weekly",
+  "codex.subscription.five_hour",
+  "codex.subscription.credits",
+  "claude.subscription.credit_balance",
+  "openai.platform.available_balance",
+  "openai.platform.paid_available_balance",
+  "grok.subscription.shared_pool",
+  "grok.product.build",
+  "grok.product.chat",
+];
+
+/** The zh dashboard labels by id (a view of the catalog). */
+export const METRIC_LABELS: Record<string, string> = Object.fromEntries(
+  DISPLAYED_LABEL_IDS.map((id) => [id, knownLabel(id, "zh") ?? id]),
+);
 
 /**
  * Metrics the server parses and publishes (snapshots, debug log, API JSON) that
@@ -69,12 +91,13 @@ export const REQUIRED_METRICS: Record<ProviderId, string[]> = {
   openai_platform: ["openai.platform.available_balance"],
 };
 
+/** Provider names in zh (UI.<lang>.providerNames has every language). */
 export const PROVIDERS: Record<ProviderId, { name: string; short: string; mark: string }> = {
-  claude_subscription: { name: "Claude 订阅", short: "Claude", mark: "Cl" },
-  claude_platform: { name: "Claude Platform", short: "Platform", mark: "Pl" },
-  codex_subscription: { name: "Codex 订阅", short: "Codex", mark: "Cx" },
-  grok_subscription: { name: "Grok 订阅", short: "Grok", mark: "Gk" },
-  openai_platform: { name: "OpenAI Platform", short: "OpenAI", mark: "OA" },
+  claude_subscription: { name: UI.zh.providerNames.claude_subscription, short: "Claude", mark: "Cl" },
+  claude_platform: { name: UI.zh.providerNames.claude_platform, short: "Platform", mark: "Pl" },
+  codex_subscription: { name: UI.zh.providerNames.codex_subscription, short: "Codex", mark: "Cx" },
+  grok_subscription: { name: UI.zh.providerNames.grok_subscription, short: "Grok", mark: "Gk" },
+  openai_platform: { name: UI.zh.providerNames.openai_platform, short: "OpenAI", mark: "OA" },
 };
 
 export const PROVIDER_ORDER: ProviderId[] = [
@@ -85,72 +108,108 @@ export const PROVIDER_ORDER: ProviderId[] = [
   "openai_platform",
 ];
 
-export function providerInfo(provider: string) {
-  return (
-    PROVIDERS[provider as ProviderId] ?? { name: provider, short: provider, mark: provider.slice(0, 2) }
-  );
+export function providerInfo(provider: string, lang: Lang = "zh") {
+  const known = PROVIDERS[provider as ProviderId];
+  if (!known) return { name: provider, short: provider, mark: provider.slice(0, 2) };
+  return { ...known, name: UI[lang].providerNames[provider as ProviderId] };
 }
 
-export const STATE_LABELS: Record<FetchState, string> = {
-  ok: "正常",
-  partial: "部分数据",
-  unconfigured: "未配置",
-  auth_required: "需要重新连接",
-  permission_denied: "权限不足",
-  rate_limited: "限流",
-  network_error: "网络错误",
-  provider_error: "服务错误",
-  schema_error: "数据格式错误",
-  upstream_contract_missing: "阻塞：上游契约缺失",
-};
+const FETCH_STATES: FetchState[] = [
+  "ok",
+  "partial",
+  "unconfigured",
+  "auth_required",
+  "permission_denied",
+  "rate_limited",
+  "network_error",
+  "provider_error",
+  "schema_error",
+  "upstream_contract_missing",
+];
 
-export function stateLabel(state: string): string {
-  return STATE_LABELS[state as FetchState] ?? state;
+/** zh fetch-state labels (a view of the catalog). */
+export const STATE_LABELS: Record<FetchState, string> = Object.fromEntries(
+  FETCH_STATES.map((state) => [state, stateLabel(state)]),
+) as Record<FetchState, string>;
+
+export function stateLabel(state: string, lang: Lang = "zh"): string {
+  const key = `state.${state}`;
+  return hasKey(key) ? tr(key, lang) : state;
 }
 
-export const CREDENTIAL_LABELS: Record<string, string> = {
-  claude_code_file: "Claude Code 登录文件",
-  grok_auth_file: "Grok 登录文件",
-  codex_auth_file: "Codex 登录文件",
-  console_session: "Console 会话",
-  openai_platform_session: "OpenAI Platform 会话密钥",
-  manual_bearer: "手动令牌",
-  api_key: "API key",
-};
+/** zh credential labels; UI.<lang>.credentialLabels has every language. */
+export const CREDENTIAL_LABELS: Record<string, string> = { ...UI.zh.credentialLabels };
 
-export const DIAGNOSTIC_LABELS: Record<string, string> = {
-  credential_unavailable: "凭据不可用",
-  credential_expired: "凭据已过期",
-  credential_mismatch: "凭据类型不匹配",
-  unsafe_credential_file: "凭据文件不安全",
-  credential_selection_required: "需要选择凭据",
-  secure_store_unavailable: "安全存储不可用",
-  organization_selection_required: "需要选择组织",
-  forbidden_request: "请求不在允许范围",
-  auth_required: "需要重新连接",
-  permission_denied: "权限不足",
-  rate_limited: "限流",
-  network_error: "网络错误",
-  provider_error: "服务错误",
-  schema_error: "数据格式错误",
-  response_too_large: "响应过大",
-  partial_data: "部分数据缺失",
-  balance_mismatch: "余额明细与总额不一致",
-  unconfigured: "未配置",
-  upstream_contract_missing: "上游契约缺失",
-  invalid_config: "配置无效",
-};
+export function credentialLabel(kind: string, lang: Lang = "zh"): string {
+  return (UI[lang].credentialLabels as Record<string, string>)[kind] ?? kind;
+}
 
-export function diagnosticLabel(code: string): string {
-  return DIAGNOSTIC_LABELS[code] ?? code;
+/** Diagnostic fetch-state codes whose label is the fetch state's own label. */
+export const REPEATS_STATE: ReadonlySet<string> = new Set([
+  "auth_required",
+  "permission_denied",
+  "rate_limited",
+  "network_error",
+  "provider_error",
+  "schema_error",
+  "unconfigured",
+]);
+
+const DIAGNOSTIC_CODES = [
+  "credential_unavailable",
+  "credential_expired",
+  "credential_mismatch",
+  "unsafe_credential_file",
+  "credential_selection_required",
+  "secure_store_unavailable",
+  "organization_selection_required",
+  "forbidden_request",
+  "auth_required",
+  "permission_denied",
+  "rate_limited",
+  "network_error",
+  "provider_error",
+  "schema_error",
+  "response_too_large",
+  "partial_data",
+  "balance_mismatch",
+  "unconfigured",
+  "upstream_contract_missing",
+  "invalid_config",
+];
+
+/** zh diagnostic labels (a view of the catalog). */
+export const DIAGNOSTIC_LABELS: Record<string, string> = Object.fromEntries(
+  DIAGNOSTIC_CODES.map((code) => [code, diagnosticLabel(code)]),
+);
+
+export function diagnosticLabel(code: string, lang: Lang = "zh"): string {
+  const key = `diagnostic_label.${code}`;
+  return hasKey(key) ? tr(key, lang) : code;
+}
+
+/** The diagnostic's sentence (diagnostic.<code>); an unknown code reads as its label. */
+export function diagnosticMessage(code: string, lang: Lang = "zh"): string {
+  const key = `diagnostic.${code}`;
+  return hasKey(key) ? tr(key, lang) : diagnosticLabel(code, lang);
 }
 
 /** An aggregate without proven pool semantics is not labelled a shared pool. */
-export function metricLabel(metric: Metric): string {
+export function metricLabel(metric: Metric, lang: Lang = "zh"): string {
   if (metric.id === "grok.subscription.shared_pool" && metric.share_percent !== null) {
-    return "Grok 汇总";
+    return tr("metric_alt.grok_aggregate", lang);
   }
-  return METRIC_LABELS[metric.id] ?? metric.label;
+  return knownLabel(metric.id, lang) ?? renderText(metric.label, lang) ?? metric.id;
+}
+
+/** A metric's full explanation in `lang` (the expanded facts), or null. */
+export function detailText(metric: Metric | null | undefined, lang: Lang = "zh"): string | null {
+  return renderText(metric?.detail, lang);
+}
+
+/** Grok rows drop the generic missing message: the 未知 placeholder already says it. */
+export function withoutGrokMissing(metric: Metric, lang: Lang = "zh"): string | null {
+  return renderText(withoutKey(metric.detail, GROK_MISSING_KEY), lang);
 }
 
 export type MetricValue =
@@ -163,22 +222,21 @@ export type MetricValue =
   | { kind: "unlimited" }
   | { kind: "quota"; used: string | null; remaining: string | null; overage: string | null; counts: boolean };
 
-const STATE_TEXT: Record<string, string> = {
-  unknown: "未知",
-  blocked: "阻塞",
-  not_applicable: "不适用",
-};
+function missingText(state: string, lang: Lang): string {
+  const words: Record<string, string> = UI[lang].missing;
+  return words[state] ?? UI[lang].missing.unknown;
+}
 
 /** What a row can honestly show. Absent values are never turned into zero. */
-export function metricValue(metric: Metric): MetricValue {
+export function metricValue(metric: Metric, lang: Lang = "zh"): MetricValue {
   if (metric.state !== "ready") {
-    return { kind: "missing", text: STATE_TEXT[metric.state] ?? "未知" };
+    return { kind: "missing", text: missingText(metric.state, lang) };
   }
   if (metric.balance) return { kind: "balance" };
   if (metric.exact_balance) {
     const cents = exactMoneyCents(metric.exact_balance);
     if (cents) return { kind: "exact", ...cents, negative: cents.text.startsWith("-") };
-    return { kind: "missing", text: "未知" };
+    return { kind: "missing", text: missingText("unknown", lang) };
   }
   if (metric.share_percent !== null) return { kind: "share", used: metric.share_percent };
   // Credits are a non-currency balance: shown as "<n> credits", never as money.
@@ -199,7 +257,7 @@ export function metricValue(metric: Metric): MetricValue {
   }
   // A positive "no cap" report is a value, not an empty placeholder.
   if (metric.unlimited === true && metric.spent == null) return { kind: "unlimited" };
-  return { kind: "missing", text: "未知" };
+  return { kind: "missing", text: missingText("unknown", lang) };
 }
 
 /** Product rows that belong under a quota row of the same pool (TUI _nesting). */
@@ -229,8 +287,12 @@ export function orderedMetrics(view: AccountView): Array<{ id: string; metric: M
   return rows;
 }
 
-/** One shared explanation for every metric is shown once, at the account level. */
-export function hoistedDetail(view: AccountView): string | null {
+/**
+ * One shared explanation for every metric is shown once, at the account level.
+ * Details are compared as rendered in `lang`; a catalog test keeps distinct zh
+ * texts distinct in en, so the grouping is the same in both languages.
+ */
+export function hoistedDetail(view: AccountView, lang: Lang = "zh"): string | null {
   const snapshot = view.snapshot;
   const metrics = displayedMetrics(snapshot);
   if (metrics.length === 0) return null;
@@ -240,7 +302,7 @@ export function hoistedDetail(view: AccountView): string | null {
   ) {
     return null;
   }
-  const details = new Set(metrics.map((m) => m.detail));
+  const details = new Set(metrics.map((m) => renderText(m.detail, lang)));
   if (details.size !== 1) return null;
   const [only] = details;
   return only ?? null;
@@ -267,14 +329,15 @@ export function accountHealth(view: AccountView): Health {
   return "error";
 }
 
-export function healthText(view: AccountView): string {
-  if (!view.account.enabled) return "已禁用";
+export function healthText(view: AccountView, lang: Lang = "zh"): string {
+  const ui = UI[lang];
+  if (!view.account.enabled) return ui.healthDisabled;
   const snapshot = view.snapshot;
-  if (!snapshot) return "等待首次观察";
-  const parts = [stateLabel(snapshot.fetch_state)];
-  if (view.freshness?.last_known) parts.push("上次已知");
-  else if (view.freshness?.stale) parts.push("已过期");
-  return parts.join("，");
+  if (!snapshot) return ui.healthPending;
+  const parts = [stateLabel(snapshot.fetch_state, lang)];
+  if (view.freshness?.last_known) parts.push(ui.healthLastKnown);
+  else if (view.freshness?.stale) parts.push(ui.healthStale);
+  return parts.join(ui.healthJoin);
 }
 
 export interface Tightest {

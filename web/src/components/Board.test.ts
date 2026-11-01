@@ -5,6 +5,7 @@ import type { AccountView, Dashboard, Metric } from "../types";
 import fixture from "../mock/demo-dashboard.json";
 import css from "../styles.css?raw";
 import { accountNote, sharedNotes } from "../view";
+import { msg, raw } from "../i18n/render";
 import { Board } from "./Board";
 import { DemoBadge, DemoStrip } from "./Header";
 
@@ -54,7 +55,7 @@ function single(provider: AccountView["account"]["provider"], metrics: Metric[],
 function metric(id: string, overrides: Partial<Metric>): Metric {
   return {
     id,
-    label: id,
+    label: raw(id),
     state: "ready",
     source: { kind: "offline_demo", contract: "c", version_sensitive: false },
     quota: null,
@@ -78,9 +79,13 @@ describe("Board", () => {
     const money = { minor: 1451, currency: "USD", exponent: 2 };
     const source = { kind: "private_http", contract: "c", version_sensitive: false } as const;
     const view = single("claude_platform", [
-      metric("claude.platform.total_balance", { source, balance: money, detail: "总额 − 明细合计 = 0.01 USD" }),
+      metric("claude.platform.total_balance", {
+        source,
+        balance: money,
+        detail: msg("console.total_mismatch", { difference: { minor: 1, currency: "USD", exponent: 2 } }),
+      }),
     ]);
-    view.snapshot!.diagnostic = { code: "balance_mismatch", message: "余额明细与总额不一致；差额见总余额详情。" };
+    view.snapshot!.diagnostic = { code: "balance_mismatch" };
     const html = board([view]);
     expect(html).toContain('<p class="group__diag"><span class="is-warn">余额明细与总额不一致；差额见总余额详情。</span></p>');
     const plain = text(html);
@@ -92,10 +97,12 @@ describe("Board", () => {
     expect(html).not.toContain("row__detail");
   });
 
-  it("keeps the label for a diagnostic message that does not repeat it", () => {
+  it("renders a diagnostic from its code, with the label's tone and no repeated label", () => {
     const view = single("claude_platform", [metric("claude.platform.total_balance", {})], "partial");
-    view.snapshot!.diagnostic = { code: "partial_data", message: "Some values are unavailable." };
-    expect(board([view])).toMatch(/<b class="is-[a-z]+">部分数据缺失<\/b> — <span>Some values are unavailable\.<\/span>/);
+    view.snapshot!.diagnostic = { code: "partial_data" };
+    const html = board([view]);
+    expect(html).toContain('<p class="group__diag"><span class="is-warn">部分数据缺失。</span></p>');
+    expect(html).not.toContain("<b class=\"is-warn\">部分数据缺失</b>");
   });
 
   it("states a note repeated across accounts once, above the groups", () => {

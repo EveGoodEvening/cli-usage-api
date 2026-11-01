@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { AccountView, Dashboard, Metric } from "./types";
 import fixture from "./mock/demo-dashboard.json";
 import { hoistedDetail } from "./semantics";
-import { GROK_MISSING_DETAIL, TOTAL_BALANCE_ID, accountNote, planRows, sharedNotes } from "./view";
+import { msg, raw, renderText } from "./i18n/render";
+import { TOTAL_BALANCE_ID, accountNote, planRows, sharedNotes } from "./view";
+
+const GROK_MISSING = msg("grok.missing");
+const GROK_MISSING_TEXT = renderText(GROK_MISSING, "zh") ?? "";
 
 const errors = fixture.errors as unknown as Dashboard;
 const byLabel = (label: string) => errors.accounts.find((a) => a.account.label.includes(label)) as AccountView;
@@ -10,7 +14,7 @@ const byLabel = (label: string) => errors.accounts.find((a) => a.account.label.i
 function metric(id: string, overrides: Partial<Metric> = {}): Metric {
   return {
     id,
-    label: id,
+    label: raw(id),
     state: "ready",
     source: { kind: "private_http", contract: "c", version_sensitive: false },
     quota: null,
@@ -35,7 +39,7 @@ function view(provider: AccountView["account"]["provider"], metrics: Metric[], c
       attempted_at: "2026-10-28T12:00:00Z",
       fetched_at: "2026-10-28T12:00:00Z",
       retry_at: null,
-      diagnostic: code ? { code, message: "m" } : null,
+      diagnostic: code ? { code } : null,
       organization_id: null,
     },
     freshness: null,
@@ -61,9 +65,9 @@ describe("planRows", () => {
   it("collapses repeated missing-row details on hand-built views", () => {
     const repeated = "missing, never zero";
     const v = view("codex_subscription", [
-      metric("codex.subscription.weekly", { state: "unknown", detail: repeated }),
-      metric("codex.subscription.five_hour", { state: "unknown", detail: repeated }),
-      metric("codex.subscription.extra", { quota, detail: "other" }),
+      metric("codex.subscription.weekly", { state: "unknown", detail: raw(repeated) }),
+      metric("codex.subscription.five_hour", { state: "unknown", detail: raw(repeated) }),
+      metric("codex.subscription.extra", { quota, detail: raw("other") }),
     ]);
     const { rows, groupNote } = planRows(v);
     expect(groupNote).toBe(repeated);
@@ -71,19 +75,25 @@ describe("planRows", () => {
   });
 
   it("strips only Grok's generic missing sentence from unknown rows", () => {
-    const period = "Server period: weekly.";
+    const period = msg("grok.period.weekly");
     const v = view("grok_subscription", [
-      metric("grok.subscription.shared_pool", { state: "unknown", detail: `${GROK_MISSING_DETAIL} ${period}` }),
-      metric("grok.product.build", { state: "unknown", detail: GROK_MISSING_DETAIL }),
-      metric("grok.product.chat", { share_percent: "3", detail: "Reported consumption share: 3%." }),
+      metric("grok.subscription.shared_pool", {
+        state: "unknown",
+        detail: { join: "space", parts: [GROK_MISSING, period] },
+      }),
+      metric("grok.product.build", { state: "unknown", detail: GROK_MISSING }),
+      metric("grok.product.chat", { share_percent: "3", detail: raw("Reported consumption share: 3%.") }),
     ]);
     const { rows, groupNote } = planRows(v);
     expect(groupNote).toBeNull();
-    expect(rows.find((r) => r.id === "grok.subscription.shared_pool")?.detail).toBe(period);
+    expect(rows.find((r) => r.id === "grok.subscription.shared_pool")?.detail).toBe("周期 weekly。");
+    expect(planRows(v, "en").rows.find((r) => r.id === "grok.subscription.shared_pool")?.detail).toBe(
+      "Period: weekly.",
+    );
     expect(rows.find((r) => r.id === "grok.product.build")?.detail).toBeNull();
     expect(rows.find((r) => r.id === "grok.product.chat")?.detail).toBeNull();
     for (const v2 of errors.accounts) {
-      for (const row of planRows(v2).rows) expect(row.detail ?? "").not.toContain(GROK_MISSING_DETAIL);
+      for (const row of planRows(v2).rows) expect(row.detail ?? "").not.toContain(GROK_MISSING_TEXT);
     }
   });
 
@@ -101,7 +111,7 @@ describe("planRows", () => {
 
   it("keeps the balance mismatch difference on the total row", () => {
     const money = { minor: 100, currency: "USD", exponent: 2 };
-    const detail = "Total differs by 0.01 USD";
+    const detail = raw("Total differs by 0.01 USD");
     const v = view(
       "claude_platform",
       [
@@ -112,7 +122,7 @@ describe("planRows", () => {
       "balance_mismatch",
     );
     const { rows } = planRows(v);
-    expect(rows.find((r) => r.id === "claude.platform.total_balance")?.detail).toBe(detail);
+    expect(rows.find((r) => r.id === "claude.platform.total_balance")?.detail).toBe("Total differs by 0.01 USD");
   });
 
   it("hoists offline-demo provenance for a healthy Console account", () => {
@@ -122,7 +132,7 @@ describe("planRows", () => {
     expect(accountNote(platform)).toBe("Fictional synthetic demonstration; not live account data.");
     expect(planRows(platform).rows.every((r) => r.detail === null)).toBe(true);
     const live = view("claude_platform", [
-      metric("claude.platform.total_balance", { balance: { minor: 1, currency: "USD", exponent: 2 }, detail: "x" }),
+      metric("claude.platform.total_balance", { balance: { minor: 1, currency: "USD", exponent: 2 }, detail: raw("x") }),
     ]);
     expect(accountNote(live)).toBeNull();
   });
@@ -130,14 +140,16 @@ describe("planRows", () => {
 
 describe("sharedNotes", () => {
   it("counts notes repeated by two or more accounts only", () => {
-    const a = view("claude_subscription", [metric("claude.subscription.five_hour", { state: "unknown", detail: "same" })]);
+    const a = view("claude_subscription", [
+      metric("claude.subscription.five_hour", { state: "unknown", detail: raw("same") }),
+    ]);
     const b = { ...a, account: { ...a.account, id: "b" } };
     expect(sharedNotes([a])).toEqual(new Map());
     expect(sharedNotes([a, b])).toEqual(new Map([["same", 2]]));
   });
 
   it("never shares a balance mismatch difference", () => {
-    const total = metric(TOTAL_BALANCE_ID, { balance: { minor: 100, exponent: 2, currency: "USD" }, detail: "diff" });
+    const total = metric(TOTAL_BALANCE_ID, { balance: { minor: 100, exponent: 2, currency: "USD" }, detail: raw("diff") });
     const a = view("claude_platform", [total], "balance_mismatch");
     const b = { ...a, account: { ...a.account, id: "b" } };
     expect(sharedNotes([a, b]).has("diff")).toBe(false);

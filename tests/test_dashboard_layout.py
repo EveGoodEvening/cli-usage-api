@@ -26,7 +26,9 @@ from cli_usage_api.domain import (
     SourceKind,
     SourceRef,
     group_thousands,
+    raw,
 )
+from cli_usage_api.i18n import render
 
 BARS = ("█", "░", "▶")
 
@@ -258,7 +260,7 @@ async def test_unproven_pool_is_a_flat_aggregate_without_remaining_or_lectures()
                 share_percent=metric.share_percent or Decimal(50),
                 shared_pool_id=None,
                 reset_at=None,
-                detail=caveat,
+                detail=raw(caveat),
             )
             for metric in snapshot.metrics
         )
@@ -317,11 +319,11 @@ async def test_console_explanations_stay_in_details_but_unknown_reasons_remain_v
             text = flat(prompt(app, target))
             assert metric.balance.format() in text
             # Shared explanations must not reappear via header hoisting.
-            assert flat(metric.detail) not in overview + text
+            assert flat(render(metric.detail, "zh")) not in overview + text
             app.listing.highlighted = app.option_index(target)
             await pilot.press("enter")
             assert isinstance(app.screen, InformationScreen)
-            assert metric.detail in app.screen.content
+            assert render(metric.detail, "zh") in app.screen.content
             assert snapshot.organization_id in app.screen.content
             for grant in snapshot.grants:
                 assert grant.name in app.screen.content
@@ -332,7 +334,7 @@ async def test_console_explanations_stay_in_details_but_unknown_reasons_remain_v
             snapshot.metrics[0],
             state=MetricState.UNKNOWN,
             balance=None,
-            detail="Purchased grants unavailable; balance unknown, never zero.",
+            detail=raw("Purchased grants unavailable; balance unknown, never zero."),
         )
         app.publish_snapshot(
             replace(
@@ -343,11 +345,11 @@ async def test_console_explanations_stay_in_details_but_unknown_reasons_remain_v
             )
         )
         text = flat(prompt(app, (account, unknown.id)))
-        assert "未知 / no data" in text and unknown.detail in text
+        assert "未知 / no data" in text and render(unknown.detail, "zh") in text
         assert snapshot.metrics[0].balance.format() not in text
         for metric in snapshot.metrics[1:]:
             text = flat(prompt(app, (account, metric.id)))
-            assert metric.balance.format() in text and flat(metric.detail) not in text
+            assert metric.balance.format() in text and flat(render(metric.detail, "zh")) not in text
         overview = flat(header(app, account))
         assert "组织" not in overview and "赠款" not in overview
         assert Diagnostic("partial_data").message in overview
@@ -502,7 +504,9 @@ async def test_untrusted_text_in_prompts_is_plain():
         account = replace(app.accounts[0], label="\x1b[31m[bold]Unsafe[/bold]\x07")
         app.accounts = (account, *app.accounts[1:])
         snapshot = app.snapshots[account.id]
-        metric = replace(snapshot.metrics[0], id="x.unsafe", label="[red]Odd\x1b[0m", detail="[b]x")
+        metric = replace(
+            snapshot.metrics[0], id="x.unsafe", label="[red]Odd\x1b[0m", detail=raw("[b]x")
+        )
         app.publish_snapshot(replace(snapshot, metrics=(*snapshot.metrics, metric)))
         text = header(app, account) + prompt(app, (account, metric.id))
         assert "\x1b" not in text and "\x07" not in text and "[" not in text
@@ -705,7 +709,7 @@ async def test_selection_stays_visible_when_a_row_grows_on_tick():
         listing.scroll_to(y=end - listing.scrollable_content_region.height, animate=False)
         await pilot.pause()
         snapshot = app.snapshots[target[0].id]
-        grown = replace(snapshot.metrics[1], detail="A much longer synthetic note. " * 6)
+        grown = replace(snapshot.metrics[1], detail=raw("A much longer synthetic note. " * 6))
         index = app.option_index(target)
         app.snapshots[target[0].id] = replace(
             snapshot, metrics=(snapshot.metrics[0], grown, *snapshot.metrics[2:])
@@ -810,7 +814,9 @@ async def test_codex_credits_and_unlimited_are_whole_values_not_unknown(size):
         assert "不限量 / Unlimited" in app.details(*target)
         assert lines_fit(app, text)
 
-        target = codex_extra(app, state=MetricState.UNKNOWN, detail="有可用 credits，但数量未知")
+        target = codex_extra(
+            app, state=MetricState.UNKNOWN, detail=raw("有可用 credits，但数量未知")
+        )
         text = prompt(app, target)
         assert "未知 / no data" in text and "数量未知" in text and "Unlimited" not in text
         assert not re.search(r"\d credits", text)
@@ -838,7 +844,7 @@ async def test_claude_extra_usage_is_parse_only_and_never_displayed(size):
             reset_at=None,
             spent=Money(1234, "USD", 2),
             spend_limit=Money(5000, "USD", 2),
-            detail="Extra usage spend this billing period; no reset time.",
+            detail=raw("Extra usage spend this billing period; no reset time."),
         )
         app.publish_snapshot(replace(snapshot, metrics=(*snapshot.metrics, extra)))
         # The snapshot carries the parsed metric, but no consumer surface shows it.
@@ -887,7 +893,7 @@ def openai_snapshot(available, paid=None, *, state=MetricState.READY, detail=Non
             state,
             OPENAI_SOURCE,
             exact_balance=None if available is None else ExactMoney(available, "USD"),
-            detail=detail,
+            detail=None if detail is None else raw(detail),
         )
     ]
     if paid is not None:
@@ -995,7 +1001,7 @@ async def test_claude_credit_balance_row_follows_required_rows(size):
         assert "舍入" not in text and lines_fit(app, text)
         assert "1,234,567.89 USD" in app.details(*target)
         unknown = replace(
-            credit, state=MetricState.UNKNOWN, balance=None, detail="Org not found; re-select."
+            credit, state=MetricState.UNKNOWN, balance=None, detail=raw("Org not found; re-select.")
         )
         app.publish_snapshot(replace(snapshot, metrics=(*others, unknown)))
         await pilot.pause()

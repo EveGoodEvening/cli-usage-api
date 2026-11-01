@@ -4,18 +4,18 @@
     "claude_subscription": {
       "organization_id": "00000000-0000-4000-8000-00000000c0de",
       "metrics": [
-        {"id": "claude.subscription.five_hour", "label": "Claude 5h · SYNTHETIC", "used_percent": "37.5", "reset_offset": 7200},
-        {"id": "claude.subscription.weekly", "label": "Claude weekly · SYNTHETIC", "used_percent": "62.25", "reset_offset": 259200},
-        {"id": "claude.subscription.fable_weekly", "label": "Fable weekly · SYNTHETIC", "used_percent": "110.25", "reset_offset": 259200},
-        {"id": "claude.subscription.credit_balance", "label": "Claude credits 余额 · SYNTHETIC", "balance_minor": 2500}
+        {"id": "claude.subscription.five_hour", "used_percent": "37.5", "reset_offset": 7200},
+        {"id": "claude.subscription.weekly", "used_percent": "62.25", "reset_offset": 259200},
+        {"id": "claude.subscription.fable_weekly", "used_percent": "110.25", "reset_offset": 259200},
+        {"id": "claude.subscription.credit_balance", "balance_minor": 2500}
       ]
     },
     "claude_platform": {
       "organization_id": "fictional-demo-organization",
       "metrics": [
-        {"id": "claude.platform.purchased_balance", "label": "Purchased · SYNTHETIC", "balance_minor": 4250},
-        {"id": "claude.platform.promotional_balance", "label": "Promotional · SYNTHETIC", "balance_minor": 1250},
-        {"id": "claude.platform.total_balance", "label": "Total · SYNTHETIC", "balance_minor": 5500}
+        {"id": "claude.platform.purchased_balance", "balance_minor": 4250},
+        {"id": "claude.platform.promotional_balance", "balance_minor": 1250},
+        {"id": "claude.platform.total_balance", "balance_minor": 5500}
       ],
       "grants": [
         {"category": "purchased", "granted_minor": 5000, "remaining_minor": 4250, "name": "Fictional purchased grant"},
@@ -24,23 +24,23 @@
     },
     "codex_subscription": {
       "metrics": [
-        {"id": "codex.subscription.weekly", "label": "Codex weekly (7d) · SYNTHETIC", "used_percent": "24", "reset_offset": 345600},
-        {"id": "codex.subscription.five_hour", "label": "Codex 5h · SYNTHETIC", "used_percent": "12.5", "reset_offset": 10800},
-        {"id": "codex.subscription.credits", "label": "Codex credits 余额 · SYNTHETIC", "credits": "137.5"}
+        {"id": "codex.subscription.weekly", "used_percent": "24", "reset_offset": 345600},
+        {"id": "codex.subscription.five_hour", "used_percent": "12.5", "reset_offset": 10800},
+        {"id": "codex.subscription.credits", "credits": "137.5"}
       ]
     },
     "grok_subscription": {
       "metrics": [
-        {"id": "grok.subscription.shared_pool", "label": "Grok shared pool · SYNTHETIC", "used_percent": "45", "reset_offset": 86400, "shared_pool_id": "fictional-grok-pool"},
-        {"id": "grok.product.build", "label": "GrokBuild · SYNTHETIC", "share_percent": "30", "shared_pool_id": "fictional-grok-pool"},
-        {"id": "grok.product.chat", "label": "GrokChat · SYNTHETIC", "share_percent": "15", "shared_pool_id": "fictional-grok-pool"}
+        {"id": "grok.subscription.shared_pool", "used_percent": "45", "reset_offset": 86400, "shared_pool_id": "fictional-grok-pool"},
+        {"id": "grok.product.build", "share_percent": "30", "shared_pool_id": "fictional-grok-pool"},
+        {"id": "grok.product.chat", "share_percent": "15", "shared_pool_id": "fictional-grok-pool"}
       ]
     },
     "openai_platform": {
       "organization_id": "org-FictionalDemo0001",
       "metrics": [
-        {"id": "openai.platform.available_balance", "label": "OpenAI 可用余额 · SYNTHETIC", "exact_balance": "4.8999999999999995"},
-        {"id": "openai.platform.paid_available_balance", "label": "OpenAI 付费余额 · SYNTHETIC", "exact_balance": "3.07"}
+        {"id": "openai.platform.available_balance", "exact_balance": "4.8999999999999995"},
+        {"id": "openai.platform.paid_available_balance", "exact_balance": "3.07"}
       ]
     }
   },

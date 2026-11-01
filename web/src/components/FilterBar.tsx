@@ -1,4 +1,6 @@
-import type { ProviderId } from "../types";
+import type { Lang, ProviderId } from "../types";
+import { useI18n } from "../i18n";
+import { UI } from "../i18n/ui";
 import { providerInfo } from "../semantics";
 
 export type Filter = "all" | "attention" | ProviderId;
@@ -13,10 +15,14 @@ export function filterItems(
   total: number,
   providers: Array<{ provider: ProviderId; count: number }>,
   attention: number,
+  lang: Lang = "zh",
 ): FilterItem[] {
-  const items: FilterItem[] = [{ value: "all", label: "全部", count: total }];
-  for (const { provider, count } of providers) items.push({ value: provider, label: providerInfo(provider).name, count });
-  if (attention > 0) items.push({ value: "attention", label: "需留意", count: attention });
+  const ui = UI[lang];
+  const items: FilterItem[] = [{ value: "all", label: ui.filterAll, count: total }];
+  for (const { provider, count } of providers) {
+    items.push({ value: provider, label: providerInfo(provider, lang).name, count });
+  }
+  if (attention > 0) items.push({ value: "attention", label: ui.filterAttention, count: attention });
   return items;
 }
 
@@ -29,8 +35,9 @@ export function FilterBar({
   value: Filter;
   onChange: (value: Filter) => void;
 }) {
+  const { ui } = useI18n();
   return (
-    <div className="filter" role="tablist" aria-label="筛选账号">
+    <div className="filter" role="tablist" aria-label={ui.filterAria}>
       {items.map((item) => {
         const active = item.value === value;
         return (

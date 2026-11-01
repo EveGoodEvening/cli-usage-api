@@ -80,9 +80,32 @@ export interface Grant {
   expires_at: Timestamp | null;
 }
 
+/**
+ * Language-neutral text (spec: keys + params). Providers emit catalog message
+ * keys with raw parameters; each surface renders them in its own language from
+ * the shared catalog (src/i18n/messages.json). Money, dates and counts travel raw.
+ */
+export type Lang = "zh" | "en";
+export type Joiner = "sentences" | "space" | "semicolon" | "middot" | "comma";
+/** int/pad2: number; text/raw/date: string; money: Money; cents: ExactMoney. */
+export type ParamValue = number | string | Money | ExactMoney;
+
+export interface Msg {
+  key: string;
+  params: Record<string, ParamValue>;
+}
+
+export interface MsgJoin {
+  join: Joiner;
+  parts: MsgText[];
+}
+
+export type MsgText = Msg | MsgJoin;
+
 export interface Metric {
   id: string;
-  label: string;
+  /** A catalog message; the API client turns anything unusable into raw(id). */
+  label: Msg;
   state: MetricState;
   source: SourceRef;
   quota: QuotaValue | null;
@@ -90,7 +113,7 @@ export interface Metric {
   reset_at: Timestamp | null;
   expires_at: Timestamp | null;
   shared_pool_id: string | null;
-  detail: string | null;
+  detail: MsgText | null;
   /** Reported consumption share; never an allowance and never a source of "remaining". */
   share_percent: DecimalString | null;
   /**
@@ -112,9 +135,9 @@ export interface Metric {
   exact_balance?: ExactMoney | null;
 }
 
+/** A diagnostic code; its text comes from the catalog (diagnostic.<code>). */
 export interface Diagnostic {
   code: string;
-  message: string;
 }
 
 export interface Snapshot {
@@ -174,6 +197,11 @@ export interface SessionInfo {
 
 export interface Dashboard {
   mode: ApiMode;
+  /**
+   * Text schema (domain.SCHEMA_VERSION). 2: labels/details are messages and
+   * diagnostics carry only a code. Absent on older servers, which send prose.
+   */
+  schema_version?: number;
   server_time: Timestamp;
   accounts: AccountView[];
 }

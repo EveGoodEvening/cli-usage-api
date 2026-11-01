@@ -20,9 +20,11 @@ from cli_usage_api.domain import (
     DomainError,
     ExactMoney,
     FetchState,
+    Joiner,
     Metric,
     MetricId,
     MetricState,
+    MsgText,
     ProviderId,
     ResolvedCredential,
     Snapshot,
@@ -30,7 +32,9 @@ from cli_usage_api.domain import (
     SourceRef,
     TransportError,
     credit_amount,
-    format_timestamp,
+    join,
+    metric_label_msg,
+    msg,
     openai_session_key,
     utc_datetime,
     validate_credential_binding,
@@ -43,20 +47,20 @@ _SOURCE = SourceRef(
 )
 # The dashboard bills in USD and hard-codes USD formatting; the payload names none.
 _CURRENCY = "USD"
-_AVAILABLE_LABEL = "OpenAI 可用余额"
-_PAID_LABEL = "OpenAI 付费余额"
-_MISSING = "可用余额缺失或无效"
+_AVAILABLE_LABEL = metric_label_msg(MetricId.OPENAI_AVAILABLE_BALANCE)
+_PAID_LABEL = metric_label_msg(MetricId.OPENAI_PAID_AVAILABLE_BALANCE)
+_MISSING = msg("openai.available_missing")
 _MAX_EPOCH = Decimal(253402300799)  # 9999-12-31T23:59:59Z
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _FAILURE_DETAILS = {
-    "credential_unavailable": "无会话密钥：请粘贴新的会话密钥重新连接。",
-    "credential_expired": "会话已过期：请粘贴新的会话密钥重新连接。",
-    "auth_required": "会话被拒绝：请粘贴新的会话密钥重新连接。",
-    "credential_mismatch": "仅支持 platform.openai.com 会话密钥，API key（sk-...）不可用。",
-    "permission_denied": "权限不足：需要该组织的计费权限，且组织须为预付费。",
-    "rate_limited": "限流：到重试时间后再读取。",
+    "credential_unavailable": msg("openai.fail.credential_unavailable"),
+    "credential_expired": msg("openai.fail.credential_expired"),
+    "auth_required": msg("openai.fail.auth_required"),
+    "credential_mismatch": msg("openai.fail.credential_mismatch"),
+    "permission_denied": msg("openai.fail.permission_denied"),
+    "rate_limited": msg("common.rate_limited_read"),
 }
-_DEFAULT_FAILURE = "余额不可用。"
+_DEFAULT_FAILURE = msg("common.balance_unavailable")
 
 
 def _amount(value: object) -> Decimal | None:
@@ -79,16 +83,7 @@ def _epoch(value: object) -> datetime | None:
     return _EPOCH + timedelta(seconds=seconds, microseconds=microseconds)
 
 
-def _money_text(amount: Decimal) -> str:
-    """A detail amount rounded half-even to cents.
-
-    Detail text is shown verbatim on the TUI and web dashboards, so it follows
-    the cents display rule; the structured ``exact_balance`` stays exact.
-    """
-    return ExactMoney(amount, _CURRENCY).format_cents()
-
-
-def _grants_summary(raw: object, now: datetime) -> tuple[str | None, bool]:
+def _grants_summary(raw: object, now: datetime) -> tuple[MsgText | None, bool]:
     """Detail-only grant summary; returns (text, partial). Never Grant objects.
 
     Grant amounts carry no minor-unit scale, and an expiry is a grant expiry,
@@ -98,7 +93,7 @@ def _grants_summary(raw: object, now: datetime) -> tuple[str | None, bool]:
         return None, False
     data = raw.get("data") if isinstance(raw, dict) else None
     if not isinstance(data, list):
-        return "授予列表无效", True
+        return msg("openai.grants.list_invalid"), True
     valid = 0
     invalid = 0
     expired = 0
@@ -124,14 +119,13 @@ def _grants_summary(raw: object, now: datetime) -> tuple[str | None, bool]:
             expired += 1
         else:
             expiries.append(expires)
-    parts = [f"{valid} 笔授予"]
-    if expired:
-        parts.append(f"{expired} 笔已过期")
-    if expiries:
-        parts.append(f"最早 {format_timestamp(min(expiries))[:10]} 到期")
-    text = "，".join(parts)
-    if invalid:
-        text += f"，{invalid} 笔无效"
+    text = join(
+        Joiner.COMMA,
+        msg("openai.grants.valid", count=valid),
+        msg("openai.grants.expired", count=expired) if expired else None,
+        msg("openai.grants.earliest", date=min(expiries)) if expiries else None,
+        msg("openai.grants.invalid", count=invalid) if invalid else None,
+    )
     return text, bool(invalid)
 
 
@@ -189,13 +183,14 @@ class OpenAIPlatformProvider:
     def _snapshot(self, account: Account, payload: dict, now: datetime) -> Snapshot:
         available = _amount(payload.get("total_available"))
         partial = available is None
-        notes = []
+        notes: list[MsgText] = []
         granted = _amount(payload.get("total_granted"))
         used = _amount(payload.get("total_used"))
+        # Amounts travel exact; each surface renders them at cents.
         if granted is not None:
-            notes.append(f"已授予 {_money_text(granted)}")
+            notes.append(msg("openai.granted", amount=ExactMoney(granted, _CURRENCY)))
         if used is not None:
-            notes.append(f"已用 {_money_text(used)}")
+            notes.append(msg("openai.used", amount=ExactMoney(used, _CURRENCY)))
         grants, grants_partial = _grants_summary(payload.get("grants"), now)
         if grants is not None:
             notes.append(grants)
@@ -204,10 +199,10 @@ class OpenAIPlatformProvider:
         paid = _amount(paid_raw)
         if paid_raw is not None and paid is None:
             partial = True
-            notes.append("付费余额格式不受支持")
+            notes.append(msg("openai.paid_unsupported"))
         if available is None:
             notes.insert(0, _MISSING)
-        detail = " · ".join(notes) or None
+        detail = join(Joiner.MIDDOT, *notes)
         metrics = [
             Metric(
                 MetricId.OPENAI_AVAILABLE_BALANCE,

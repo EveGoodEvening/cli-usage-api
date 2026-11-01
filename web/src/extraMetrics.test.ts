@@ -10,7 +10,7 @@ import fixture from "./mock/demo-dashboard.json";
 import { Board } from "./components/Board";
 import { MetricRow } from "./components/MetricRow";
 import {
-  ROUNDED_NOTE,
+  roundedNote,
   creditsText,
   exactMoneyCents,
   exactMoneyText,
@@ -28,7 +28,11 @@ import {
   orderedMetrics,
   tightestQuota,
 } from "./semantics";
+
+/** The zh rounding note, as the catalog renders it. */
+const ROUNDED_ZH = roundedNote("zh");
 import { planRows, sharedNotes } from "./view";
+import { raw } from "./i18n/render";
 
 const NOW = Date.parse("2026-10-28T12:01:00Z");
 const EXTRA = "claude.subscription.extra_usage";
@@ -38,7 +42,7 @@ const healthy = fixture.healthy as unknown as Dashboard;
 function metric(id: string, overrides: Partial<Metric> = {}): Metric {
   return {
     id,
-    label: id,
+    label: raw(id),
     state: "ready",
     source: { kind: "private_http", contract: "c", version_sensitive: false },
     quota: null,
@@ -183,7 +187,7 @@ describe("Codex credits row", () => {
   });
 
   it("keeps an unknown credits row honest: a dash, never zero, no quota meter or reset", () => {
-    const html = row(metric(CREDITS, { state: "unknown", detail: "credits available, amount unknown" }), true);
+    const html = row(metric(CREDITS, { state: "unknown", detail: raw("credits available, amount unknown") }), true);
     expect(text(html)).toContain("— 未知");
     expect(text(html)).toContain("Credits —");
     expect(html).not.toContain('class="meter');
@@ -200,27 +204,28 @@ describe("Codex credits row", () => {
     expect(credits?.source.kind).toBe("offline_demo");
     const html = board([codex]);
     expect(text(html)).toContain("Codex credits 余额");
-    expect(text(html)).toContain("42.50 credits");
+    expect(text(html)).toContain("137.50 credits");
     // The data keeps the exact value; only the display rounds.
-    expect(codex.snapshot?.metrics.find((m) => m.id === CREDITS)?.credits).toBe("42.5");
+    expect(codex.snapshot?.metrics.find((m) => m.id === CREDITS)?.credits).toBe("137.5");
     expect(text(html)).toContain("Fictional synthetic demonstration");
   });
 });
 
 describe("Claude extra usage is parse-only", () => {
   const detail = "same note";
+  const note = raw(detail);
   const extra = metric(EXTRA, {
-    label: "Claude 额外用量",
+    label: raw("Claude 额外用量"),
     quota: quota("99.5"),
     spent: { minor: 1234, currency: "USD", exponent: 2 },
     spend_limit: { minor: 5000, currency: "USD", exponent: 2 },
     reset_at: "2026-10-28T12:30:00Z",
-    detail: "spend in the current billing period; no reset time",
+    detail: raw("spend in the current billing period; no reset time"),
   });
   const claude = account("claude_subscription", [
-    metric("claude.subscription.five_hour", { quota: quota("10"), detail, reset_at: "2026-10-28T15:00:00Z" }),
-    metric("claude.subscription.weekly", { quota: quota("20"), detail }),
-    metric("claude.subscription.fable_weekly", { quota: quota("30"), detail }),
+    metric("claude.subscription.five_hour", { quota: quota("10"), detail: note, reset_at: "2026-10-28T15:00:00Z" }),
+    metric("claude.subscription.weekly", { quota: quota("20"), detail: note }),
+    metric("claude.subscription.fable_weekly", { quota: quota("30"), detail: note }),
     extra,
   ]);
 
@@ -291,11 +296,11 @@ describe("OpenAI Platform exact money", () => {
     expect(metricValue(m)).toEqual({ kind: "exact", text: "17.37 USD", changed: true, negative: false });
     const view = account("openai_platform", [m]);
     const plan = planRows(view);
-    expect(plan.rows[0]?.detail).toBe(ROUNDED_NOTE);
+    expect(plan.rows[0]?.detail).toBe(ROUNDED_ZH);
     const html = board([view]);
     expect(text(html)).toContain("OpenAI 可用余额");
     expect(text(html)).toContain("17.37 USD");
-    expect(text(html)).toContain(ROUNDED_NOTE);
+    expect(text(html)).toContain(ROUNDED_ZH);
     expect(html).not.toContain("17.3715455");
     expect(html).not.toContain('class="meter');
     expect(html).not.toContain("重置");
@@ -310,18 +315,18 @@ describe("OpenAI Platform exact money", () => {
     expect(planRows(view).rows[0]?.detail).toBeNull();
     const html = board([view]);
     expect(text(html)).toContain("4.90 USD");
-    expect(html).not.toContain(ROUNDED_NOTE);
+    expect(html).not.toContain(ROUNDED_ZH);
   });
 
   it("states a repeated rounding note once and keeps another detail beside it", () => {
     const view = account("openai_platform", [
-      metric(AVAILABLE, { exact_balance: usd("4.905"), detail: "granted 23.0, used 3.07" }),
+      metric(AVAILABLE, { exact_balance: usd("4.905"), detail: raw("granted 23.0, used 3.07") }),
       metric(PAID, { exact_balance: usd("1.001") }),
     ]);
     const { rows } = planRows(view);
     expect(rows.map((r) => r.id)).toEqual([AVAILABLE, PAID]);
-    expect(rows[0]?.detail).toBe(`granted 23.0, used 3.07 · ${ROUNDED_NOTE}`);
-    expect(rows[1]?.detail).toBe(ROUNDED_NOTE);
+    expect(rows[0]?.detail).toBe(`granted 23.0, used 3.07 · ${ROUNDED_ZH}`);
+    expect(rows[1]?.detail).toBe(ROUNDED_ZH);
     const html = board([view]);
     expect(text(html)).toContain("4.90 USD");
     expect(text(html)).toContain("1.00 USD");
@@ -351,7 +356,7 @@ describe("Claude prepaid credits balance", () => {
   it("is a money row after the required Claude rows, not a quota or parse-only", () => {
     const view = account("claude_subscription", [
       ...usage,
-      metric(ID, { balance: { minor: 2550, currency: "USD", exponent: 2 }, detail: "auto-reload off" }),
+      metric(ID, { balance: { minor: 2550, currency: "USD", exponent: 2 }, detail: raw("auto-reload off") }),
     ]);
     expect(PARSE_ONLY_METRIC_IDS.has(ID)).toBe(false);
     expect(REQUIRED_METRICS.claude_subscription).not.toContain(ID);
@@ -364,7 +369,7 @@ describe("Claude prepaid credits balance", () => {
   });
 
   it("an unknown credits balance has no meter, no reset placeholder and no zero", () => {
-    const html = row(metric(ID, { state: "unknown", detail: "no billing permission" }));
+    const html = row(metric(ID, { state: "unknown", detail: raw("no billing permission") }));
     expect(text(html)).toContain("— 未知");
     expect(html).not.toContain('class="meter');
     expect(html).not.toContain("重置");

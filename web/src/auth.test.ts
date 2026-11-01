@@ -3,16 +3,20 @@ import {
   BASE_URL_KEY,
   CREDENTIALS_KEY,
   clearCredentials,
+  LANG_KEY,
   isPlausibleToken,
   lastBaseUrl,
   loadCredentials,
+  loadLang,
   loadTheme,
   normalizeBaseUrl,
   saveCredentials,
+  saveLang,
   saveTheme,
   type StorageLike,
   type Storages,
 } from "./auth";
+import { applyDocumentLanguage } from "./i18n";
 
 class MemoryStorage implements StorageLike {
   data = new Map<string, string>();
@@ -129,5 +133,56 @@ describe("theme preference", () => {
     expect(loadTheme(s)).toBe("system");
     s.local.setItem("usage-web.theme", "neon");
     expect(loadTheme(s)).toBe("system");
+  });
+});
+
+describe("language preference", () => {
+  it("defaults to zh and stores only an explicit en", () => {
+    const s = stores();
+    expect(loadLang(s)).toBe("zh");
+    saveLang(s, "en");
+    expect(s.local.getItem(LANG_KEY)).toBe("en");
+    expect(s.session.getItem(LANG_KEY)).toBeNull();
+    expect(loadLang(s)).toBe("en");
+    // zh is the default: choosing it removes the key, like the system theme.
+    saveLang(s, "zh");
+    expect(s.local.getItem(LANG_KEY)).toBeNull();
+    expect(loadLang(s)).toBe("zh");
+  });
+
+  it("falls back to zh for an unsupported stored value", () => {
+    const s = stores();
+    for (const value of ["fr", "EN", "en-US", "", "zh-CN"]) {
+      s.local.setItem(LANG_KEY, value);
+      expect(loadLang(s)).toBe("zh");
+    }
+  });
+
+  it("survives unavailable or throwing storage", () => {
+    const broken: Storages = { session: new BrokenStorage(), local: new BrokenStorage() };
+    expect(loadLang(broken)).toBe("zh");
+    expect(() => saveLang(broken, "en")).not.toThrow();
+    expect(() => saveLang(broken, "zh")).not.toThrow();
+    const missing: Storages = { session: null, local: null };
+    expect(loadLang(missing)).toBe("zh");
+    expect(() => saveLang(missing, "en")).not.toThrow();
+  });
+
+  it("is independent of the theme and the credentials", () => {
+    const s = stores();
+    saveTheme(s, "dark");
+    saveCredentials(s, creds, true);
+    saveLang(s, "en");
+    clearCredentials(s);
+    expect(loadLang(s)).toBe("en");
+    expect(loadTheme(s)).toBe("dark");
+  });
+
+  it("sets the html lang attribute and the page title", () => {
+    const doc = { documentElement: { lang: "zh-CN" }, title: "用量面板" };
+    applyDocumentLanguage(doc, "en");
+    expect(doc).toEqual({ documentElement: { lang: "en" }, title: "Usage dashboard" });
+    applyDocumentLanguage(doc, "zh");
+    expect(doc).toEqual({ documentElement: { lang: "zh-CN" }, title: "用量面板" });
   });
 });

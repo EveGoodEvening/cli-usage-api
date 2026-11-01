@@ -155,7 +155,8 @@ button:disabled { cursor: default; }
 }
 .wordmark { font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
 .header__spacer { flex: 1; }
-.header__status { white-space: nowrap; min-width: 0; }
+/* Never overlaps the header buttons; a status too wide moves below (see breakpoints). */
+.header__status { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .header__tz { cursor: help; }
 .header__menu { position: relative; display: flex; }
 .icon-btn {
@@ -412,6 +413,8 @@ button:disabled { cursor: default; }
   background: var(--bg-hover);
 }
 .facts > div { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px; min-width: 0; }
+/* English fact labels ("Exact amount", "Poll interval") need a wider label column. */
+html[lang="en"] .facts > div { grid-template-columns: 8.5em minmax(0, 1fr); }
 .facts__wide { grid-column: 1 / -1; }
 .facts dd { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .raw summary { cursor: pointer; }
@@ -492,6 +495,9 @@ button:disabled { cursor: default; }
 }
 .login__col { width: min(360px, 100%); display: flex; flex-direction: column; gap: 16px; }
 .login__head { margin-bottom: 8px; }
+/* The language switch before sign-in (the dashboard menu has the other one). */
+.login__lang { align-self: flex-end; margin-bottom: -16px; }
+.login__lang .text-btn { margin-left: 0; }
 .login__mark {
   display: flex;
   align-items: center;
@@ -666,7 +672,13 @@ legend { padding: 0; }
   /* Tablet drops only the future countdown; passed-reset and expiry qualifiers stay. */
   .header__tz, .row__reset-rel { display: none; }
   .row__over { margin-left: 4px; }
+  /* English status text is ~1.5x the Chinese: below desktop width it gets its own line. */
+  html:lang(en) .header__status { display: none; }
+  html:lang(en) .status-line { display: block; margin-top: 8px; }
 }
+
+/* The English header keeps the room for the status: the demo badge says only "Demo". */
+html:lang(en) .header .badge__more { display: none; }
 
 @media (max-width: 639px) {
   :root { --gutter: 16px; --header-h: 52px; --group-gap: 16px; }

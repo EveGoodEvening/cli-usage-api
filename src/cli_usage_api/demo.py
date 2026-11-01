@@ -18,25 +18,42 @@ from cli_usage_api.domain import (
     REQUIRED_METRIC_IDS,
     Account,
     Diagnostic,
+    DomainError,
     ExactMoney,
     FetchState,
     Grant,
     GrantCategory,
+    Joiner,
     Metric,
     MetricState,
     Money,
+    Msg,
     ProviderId,
     QuotaValue,
     Snapshot,
     SourceKind,
     SourceRef,
     credit_amount,
+    join,
+    msg,
     parse_timestamp,
     utc_datetime,
 )
 
 DEMO_NOW = parse_timestamp("2026-10-28T12:00:00Z")
 _SOURCE = SourceRef(SourceKind.OFFLINE_DEMO, "synthetic-demo-v1")
+_SYNTHETIC = msg("demo.synthetic")
+_SYNTHETIC_MISSING = msg("demo.synthetic_missing")
+_STALE = msg("demo.stale")
+
+
+def _label(metric_id: str) -> Msg:
+    """Demo rows always use the catalog label of a known metric ID."""
+    key = f"metric.{metric_id}"
+    try:
+        return msg(key)
+    except DomainError:
+        raise ValueError("Demo fixture metric IDs must have catalog labels.") from None
 
 
 def _seconds(value: float) -> float:
@@ -192,15 +209,15 @@ class DemoSource:
                 # optional extras (credit balances, credits) are simply absent.
                 continue
             unknown = unknown_all or item["id"] in unknown_ids
-            detail = item.get("detail", "Fictional synthetic demonstration; not live account data.")
+            detail = _SYNTHETIC
             if unknown:
-                detail = "Synthetic missing or malformed field; current value unknown, never zero."
+                detail = _SYNTHETIC_MISSING
             elif "fetched_offset" in profile:
-                detail = "Synthetic stale LAST KNOWN observation; latest attempt failed. " + detail
+                detail = join(Joiner.SPACE, _STALE, _SYNTHETIC)
             metrics.append(
                 Metric(
                     id=item["id"],
-                    label=item["label"],
+                    label=_label(item["id"]),
                     state=MetricState.UNKNOWN if unknown else MetricState.READY,
                     source=_SOURCE,
                     quota=(

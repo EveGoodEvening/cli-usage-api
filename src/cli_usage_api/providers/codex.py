@@ -11,9 +11,11 @@ from cli_usage_api.domain import (
     Diagnostic,
     DomainError,
     FetchState,
+    Joiner,
     Metric,
     MetricId,
     MetricState,
+    Msg,
     ProviderId,
     QuotaValue,
     ResolvedCredential,
@@ -22,6 +24,9 @@ from cli_usage_api.domain import (
     SourceRef,
     TransportError,
     credit_amount,
+    join,
+    metric_label_msg,
+    msg,
     percent,
     sanitize_text,
     utc_datetime,
@@ -31,9 +36,9 @@ from cli_usage_api.transport import Transport
 
 _PROVIDER = ProviderId.CODEX_SUBSCRIPTION
 _SOURCE = SourceRef(SourceKind.PRIVATE_HTTP, "codex.wham.usage.v1", version_sensitive=True)
-_WEEKLY_LABEL = "Codex weekly (7d)"
-_MISSING = "本次未返回"
-_CREDITS_LABEL = "Codex credits 余额"
+_WEEKLY_LABEL = metric_label_msg(MetricId.CODEX_WEEKLY)
+_MISSING = msg("codex.missing")
+_CREDITS_LABEL = metric_label_msg(MetricId.CODEX_CREDITS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +72,10 @@ def _window(value: dict) -> _Window:
     return _Window(used, _reset(value.get("reset_at")))
 
 
+# A metric label's length cap (Metric labels were sanitized to 120 characters).
+_LABEL_MAX = 120
+
+
 def _span(seconds: int) -> str:
     """A window length in its largest whole unit: 7d, 5h, 90m or 45s."""
     for unit, size in (("d", 86400), ("h", 3600), ("m", 60)):
@@ -75,7 +84,7 @@ def _span(seconds: int) -> str:
     return f"{seconds}s"
 
 
-def _identity(seconds: int, feature: str | None) -> tuple[str, str] | None:
+def _identity(seconds: int, feature: str | None) -> tuple[str, Msg] | None:
     # Reject durations that cannot fit any metric identity before converting
     # an arbitrarily large injected integer to text.
     if seconds.bit_length() > 340:
@@ -87,18 +96,18 @@ def _identity(seconds: int, feature: str | None) -> tuple[str, str] | None:
         except UnicodeEncodeError:
             return None
         metric_id = f"codex.pool.{digest}.window.{duration}"
-        label = f"Codex pool ({_span(seconds)})"
+        label = msg("metric_dyn.codex.pool", span=_span(seconds))
     elif seconds == 604800:
         return MetricId.CODEX_WEEKLY, _WEEKLY_LABEL
     elif seconds == 18000:
-        return MetricId.CODEX_FIVE_HOUR, "Codex 5h"
+        return MetricId.CODEX_FIVE_HOUR, metric_label_msg(MetricId.CODEX_FIVE_HOUR)
     else:
         metric_id = f"codex.subscription.window.{duration}"
-        label = f"Codex {_span(seconds)}"
+        label = msg("metric_dyn.codex.window", span=_span(seconds))
     return (metric_id, label) if len(metric_id) <= 128 else None
 
 
-def _metric(metric_id: str, label: str, windows: list[_Window]) -> tuple[Metric, bool]:
+def _metric(metric_id: str, label: Msg, windows: list[_Window]) -> tuple[Metric, bool]:
     details = []
     usages = {window.used for window in windows if window.used is not None}
     resets = {window.reset for window in windows if window.reset is not None}
@@ -107,7 +116,7 @@ def _metric(metric_id: str, label: str, windows: list[_Window]) -> tuple[Metric,
     partial = not windows or any(window.used is None or window.reset is None for window in windows)
     if len(usages) > 1 or len(resets) > 1:
         partial = True
-        details.append("重复窗口数值冲突")
+        details.append(msg("codex.window_conflict"))
     if used is None:
         partial = True
         details.append(_MISSING)
@@ -121,7 +130,7 @@ def _metric(metric_id: str, label: str, windows: list[_Window]) -> tuple[Metric,
             source=_SOURCE,
             quota=QuotaValue(used_percent=used) if used is not None else None,
             reset_at=reset,
-            detail="; ".join(details) or None,
+            detail=join(Joiner.SEMICOLON, *details),
         ),
         partial,
     )
@@ -137,17 +146,17 @@ def _credits(value: object) -> Metric | None:
     if value is None:
         return None
 
-    def unknown(detail: str) -> Metric:
+    def unknown(key: str) -> Metric:
         return Metric(
             MetricId.CODEX_CREDITS,
             _CREDITS_LABEL,
             MetricState.UNKNOWN,
             _SOURCE,
-            detail=detail + "；缺失不代表为零。",
+            detail=msg(key),
         )
 
     if not isinstance(value, dict):
-        return unknown("credits 格式无效")
+        return unknown("codex.credits.malformed")
     if value.get("unlimited") is True:
         return Metric(
             MetricId.CODEX_CREDITS,
@@ -160,7 +169,7 @@ def _credits(value: object) -> Metric | None:
     if has_credits is False:
         return None
     if has_credits is not True:
-        return unknown("credits 格式无效")
+        return unknown("codex.credits.malformed")
     balance = value.get("balance")
     if type(balance) in (str, int, Decimal):
         try:
@@ -175,7 +184,7 @@ def _credits(value: object) -> Metric | None:
                 _SOURCE,
                 credits=amount,
             )
-    return unknown("有可用 credits，但数量未知")
+    return unknown("codex.credits.count_unknown")
 
 
 class CodexProvider:
@@ -218,7 +227,7 @@ class CodexProvider:
         if not isinstance(payload, dict):
             return self._failure(account, now, FetchState.SCHEMA_ERROR, "schema_error")
 
-        grouped: dict[str, tuple[str, list[_Window]]] = {MetricId.CODEX_WEEKLY: (_WEEKLY_LABEL, [])}
+        grouped: dict[str, tuple[Msg, list[_Window]]] = {MetricId.CODEX_WEEKLY: (_WEEKLY_LABEL, [])}
         partial = False
         recognized = False
 
@@ -244,8 +253,11 @@ class CodexProvider:
                     continue
                 metric_id, label = identity
                 recognized = True
-                if feature is not None:
-                    label = f"Codex {name} ({_span(seconds)})" if name else label
+                if feature is not None and name:
+                    span = _span(seconds)
+                    # The rendered "Codex {name} ({span})" stays within the label cap.
+                    budget = _LABEL_MAX - len(f"Codex  ({span})")
+                    label = msg("metric_dyn.codex.named", name=name[:budget], span=span)
                 if metric_id not in grouped:
                     grouped[metric_id] = (label, [])
                 grouped[metric_id][1].append(_window(value))

@@ -1,0 +1,773 @@
+== banner
+DEMO 离线合成演示 — 不代表真实账号或已验证的 Codex 实时额度
+== hint
+窗口较小：↑↓ 滚动，Enter 详情；建议放大终端
+== status
+fresh 4 · STALE 6 · pending 0 · retry 0天 00:01:00
+== selector
+全部账号
+FICTIONAL DEMO · auth required
+FICTIONAL DEMO · permission denied
+FICTIONAL DEMO · rate limited, last known
+FICTIONAL DEMO · network failure, stale last known
+FICTIONAL DEMO · malformed response
+FICTIONAL DEMO · unknown Fable
+FICTIONAL DEMO · missing products
+FICTIONAL DEMO · Codex
+FICTIONAL DEMO · credits request failed
+FICTIONAL DEMO · OpenAI session expired
+== options
+-- option 0
+▌✖ 需要重新连接 · STALE 过期 3/3                     
+  FICTIONAL DEMO · auth required                     
+  成功 — · 尝试 12:00                                
+  ⚠ 需要重新连接：请用支持的凭据重新连接。
+  ⓘ Synthetic missing or malformed field; current 
+  value unknown, never zero.
+-- option 1
+  Claude 5h 用量                          —          
+  ┄┄ 未知 / no data ┄┄   —
+-- option 2
+  Claude 每周用量                         —          
+  ┄┄ 未知 / no data ┄┄   —
+-- option 3
+  Claude Fable 每周用量                   —          
+  ┄┄ 未知 / no data ┄┄   —
+-- option 4
+▌✖ 权限不足 · STALE 过期 3/3                         
+  FICTIONAL DEMO · permission denied                 
+  成功 — · 尝试 12:00                                
+  ⚠ 权限不足：请检查所选组织和账号权限。
+  ⓘ Synthetic missing or malformed field; current 
+  value unknown, never zero.
+-- option 5
+  Claude Platform 购买余额                —          
+  ┄┄ 未知 / no data ┄┄   —
+-- option 6
+  Claude Platform 赠送余额                —          
+  ┄┄ 未知 / no data ┄┄   —
+-- option 7
+  Claude Platform 总余额                  —          
+  ┄┄ 未知 / no data ┄┄   —
+-- option 8
+▌▲ 限流 · LAST KNOWN 上次已知 · STALE 过期 3/3       
+  FICTIONAL DEMO · rate limited, last known          
+  成功 11:50 (10分钟前) · 尝试 12:00                 
+  重试 / retry 12:01:30 · 1分30秒后                  
+  ⚠ 限流：到重试时间后再刷新。
+  ⓘ Synthetic stale LAST KNOWN observation; latest 
+  attempt failed. Fictional synthetic demonstration; 
+  not live account data.
+-- option 9
+  Grok 共享池 ⟲                          已用 45%    
+  ███░░░░░  剩余 55%    1天后 · 明天 12:00
+-- option 10
+  ├ GrokBuild ⟲                          已用 30%    
+  │ ██░░░░░░              
+-- option 11
+  └ GrokChat ⟲                           已用 15%    
+    █░░░░░░░              
+-- option 12
+▌▲ 网络错误 · LAST KNOWN 上次已知 · STALE 过期 4/4   
+  FICTIONAL DEMO · network failure, stale last known 
+  成功 11:45 (15分钟前) · 尝试 12:00                 
+  重试 / retry 12:01:00 · 1分钟后                    
+  ⚠ 网络错误：请检查网络后重试。
+  ⓘ Synthetic stale LAST KNOWN observation; latest 
+  attempt failed. Fictional synthetic demonstration; 
+  not live account data.
+-- option 13
+  Claude 5h 用量 ⟲                       已用 37.5%  
+  ███░░░░░  剩余 62.5%  2小时后 · 今天 14:00
+-- option 14
+  Claude 每周用量 ⟲                      已用 62.25% 
+  ████░░░░  剩余 37.75% 3天后 · 周六 12:00
+-- option 15
+  Claude Fable 每周用量 ⟲                已用 110.25%
+  ████████▶ 剩余 0%     超额 +10.25% · 3天后
+-- option 16
+  Claude credits 余额 ⟲                     25.00 USD
+  无周期重置
+-- option 17
+▌✖ 数据格式错误 · STALE 过期 3/3                     
+  FICTIONAL DEMO · malformed response                
+  成功 — · 尝试 12:00                                
+  重试 / retry 12:01:00 · 1分钟后                    
+  ⚠ 数据格式错误：响应不符合支持的格式。
+  ⓘ Synthetic missing or malformed field; current 
+  value unknown, never zero.
+-- option 18
+  Claude Platform 购买余额                —          
+  ┄┄ 未知 / no data ┄┄   —
+-- option 19
+  Claude Platform 赠送余额                —          
+  ┄┄ 未知 / no data ┄┄   —
+-- option 20
+  Claude Platform 总余额                  —          
+  ┄┄ 未知 / no data ┄┄   —
+-- option 21
+▌◑ 部分数据                                          
+  FICTIONAL DEMO · unknown Fable                     
+  成功 12:00 (刚刚) · 尝试 12:00                     
+  ⚠ 部分数据缺失。
+-- option 22
+  Claude 5h 用量                         已用 37.5%  
+  ███░░░░░  剩余 62.5%  2小时后 · 今天 14:00
+      Fictional synthetic demonstration; not live 
+      account data.
+-- option 23
+  Claude 每周用量                        已用 62.25% 
+  ████░░░░  剩余 37.75% 3天后 · 周六 12:00
+      Fictional synthetic demonstration; not live 
+      account data.
+-- option 24
+  Claude Fable 每周用量                   —          
+  ┄┄ 未知 / no data ┄┄   —
+      Synthetic missing or malformed field; current 
+      value unknown, never zero.
+-- option 25
+  Claude credits 余额                       25.00 USD
+  无周期重置
+      Fictional synthetic demonstration; not live 
+      account data.
+-- option 26
+▌◑ 部分数据                                          
+  FICTIONAL DEMO · missing products                  
+  成功 12:00 (刚刚) · 尝试 12:00                     
+  ⚠ 部分数据缺失。
+-- option 27
+  Grok 共享池                            已用 45%    
+  ███░░░░░  剩余 55%    1天后 · 明天 12:00
+-- option 28
+  ├ GrokBuild                             —          
+  │ ┄┄ 未知 / no data ┄┄   —
+  │   Synthetic missing or malformed field; current 
+  │   value unknown, never zero.
+-- option 29
+  └ GrokChat                              —          
+    ┄┄ 未知 / no data ┄┄   —
+      Synthetic missing or malformed field; current 
+      value unknown, never zero.
+-- option 30
+▌● 正常                    FICTIONAL DEMO · Codex    
+  成功 12:00 (刚刚) · 尝试 12:00                     
+  ⓘ Fictional synthetic demonstration; not live 
+  account data.
+-- option 31
+  Codex weekly (7d)                      已用 24%    
+  █░░░░░░░  剩余 76%    4天后 · 周日 12:00
+-- option 32
+  Codex 5h                               已用 12.5%  
+  █░░░░░░░  剩余 87.5%  3小时后 · 今天 15:00
+-- option 33
+  Codex credits 余额                   137.50 credits
+-- option 34
+▌◑ 部分数据                                          
+  FICTIONAL DEMO · credits request failed            
+  成功 12:00 (刚刚) · 尝试 12:00                     
+  ⚠ 部分数据缺失。
+-- option 35
+  Claude 5h 用量                         已用 37.5%  
+  ███░░░░░  剩余 62.5%  2小时后 · 今天 14:00
+      Fictional synthetic demonstration; not live 
+      account data.
+-- option 36
+  Claude 每周用量                        已用 62.25% 
+  ████░░░░  剩余 37.75% 3天后 · 周六 12:00
+      Fictional synthetic demonstration; not live 
+      account data.
+-- option 37
+  Claude Fable 每周用量                  已用 110.25%
+  ████████▶ 剩余 0%     超额 +10.25% · 3天后
+      Fictional synthetic demonstration; not live 
+      account data.
+-- option 38
+  Claude credits 余额                     —          
+  ┄┄ 未知 / no data ┄┄   —
+      Synthetic missing or malformed field; current 
+      value unknown, never zero.
+-- option 39
+▌✖ 需要重新连接 · STALE 过期 1/1                     
+  FICTIONAL DEMO · OpenAI session expired            
+  成功 — · 尝试 12:00                                
+  ⚠ 需要重新连接：请用支持的凭据重新连接。
+  ⓘ Synthetic missing or malformed field; current 
+  value unknown, never zero.
+-- option 40
+  OpenAI 可用余额                         —          
+  ┄┄ 未知 / no data ┄┄   —
+== details
+-- 00000000-0000-4000-8000-000000000011 claude.subscription.five_hour
+FICTIONAL DEMO · auth required · Claude 5h 用量
+  — 未知 / no data
+  需要重新连接 (auth_required) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  需要重新连接：请用支持的凭据重新连接。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000011 claude.subscription.weekly
+FICTIONAL DEMO · auth required · Claude 每周用量
+  — 未知 / no data
+  需要重新连接 (auth_required) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  需要重新连接：请用支持的凭据重新连接。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000011 claude.subscription.fable_weekly
+FICTIONAL DEMO · auth required · Claude Fable 每周用量
+  — 未知 / no data
+  需要重新连接 (auth_required) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  需要重新连接：请用支持的凭据重新连接。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000012 claude.platform.purchased_balance
+FICTIONAL DEMO · permission denied · Claude Platform 购买余额
+  — 未知 / no data
+  权限不足 (permission_denied) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  权限不足：请检查所选组织和账号权限。
+
+Replace the Console session, explicitly Discover organizations and select one. API keys do not enable prepaid balance reads.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: fictional-demo-organization
+-- 00000000-0000-4000-8000-000000000012 claude.platform.promotional_balance
+FICTIONAL DEMO · permission denied · Claude Platform 赠送余额
+  — 未知 / no data
+  权限不足 (permission_denied) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  权限不足：请检查所选组织和账号权限。
+
+Replace the Console session, explicitly Discover organizations and select one. API keys do not enable prepaid balance reads.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: fictional-demo-organization
+-- 00000000-0000-4000-8000-000000000012 claude.platform.total_balance
+FICTIONAL DEMO · permission denied · Claude Platform 总余额
+  — 未知 / no data
+  权限不足 (permission_denied) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  权限不足：请检查所选组织和账号权限。
+
+Replace the Console session, explicitly Discover organizations and select one. API keys do not enable prepaid balance reads.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: fictional-demo-organization
+-- 00000000-0000-4000-8000-000000000013 grok.subscription.shared_pool
+FICTIONAL DEMO · rate limited, last known · Grok 共享池
+  已用 45% 剩余 55% [####------]
+  限流 (rate_limited) LAST KNOWN 上次已知 STALE 过期
+  Synthetic stale LAST KNOWN observation; latest attempt failed. Fictional synthetic demonstration; not live account data.
+  重置 2026-10-29 12:00:00 UTC · 1天 00:00:00
+  成功 / fresh 2026-10-28 11:50:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:30 UTC · 0天 00:01:30
+  限流：到重试时间后再刷新。
+
+Sign in again with Grok, select the intended auth-file scope, then retry. API keys are local storage only.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-29T12:00:00+00:00
+到期 UTC: —
+属于共享池 fictional-grok-pool
+成功 UTC: 2026-10-28T11:50:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:30+00:00
+-- 00000000-0000-4000-8000-000000000013 grok.product.build
+FICTIONAL DEMO · rate limited, last known · GrokBuild
+  已用 30% [###-------]
+  限流 (rate_limited) LAST KNOWN 上次已知 STALE 过期
+  Synthetic stale LAST KNOWN observation; latest attempt failed. Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 11:50:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:30 UTC · 0天 00:01:30
+  限流：到重试时间后再刷新。
+
+Sign in again with Grok, select the intended auth-file scope, then retry. API keys are local storage only.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+属于共享池 fictional-grok-pool
+成功 UTC: 2026-10-28T11:50:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:30+00:00
+-- 00000000-0000-4000-8000-000000000013 grok.product.chat
+FICTIONAL DEMO · rate limited, last known · GrokChat
+  已用 15% [#---------]
+  限流 (rate_limited) LAST KNOWN 上次已知 STALE 过期
+  Synthetic stale LAST KNOWN observation; latest attempt failed. Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 11:50:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:30 UTC · 0天 00:01:30
+  限流：到重试时间后再刷新。
+
+Sign in again with Grok, select the intended auth-file scope, then retry. API keys are local storage only.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+属于共享池 fictional-grok-pool
+成功 UTC: 2026-10-28T11:50:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:30+00:00
+-- 00000000-0000-4000-8000-000000000014 claude.subscription.five_hour
+FICTIONAL DEMO · network failure, stale last known · Claude 5h 用量
+  已用 37.5% 剩余 62.5% [###-------]
+  网络错误 (network_error) LAST KNOWN 上次已知 STALE 过期
+  Synthetic stale LAST KNOWN observation; latest attempt failed. Fictional synthetic demonstration; not live account data.
+  重置 2026-10-28 14:00:00 UTC · 0天 02:00:00
+  成功 / fresh 2026-10-28 11:45:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:00 UTC · 0天 00:01:00
+  网络错误：请检查网络后重试。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-28T14:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T11:45:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:00+00:00
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000014 claude.subscription.weekly
+FICTIONAL DEMO · network failure, stale last known · Claude 每周用量
+  已用 62.25% 剩余 37.75% [######----]
+  网络错误 (network_error) LAST KNOWN 上次已知 STALE 过期
+  Synthetic stale LAST KNOWN observation; latest attempt failed. Fictional synthetic demonstration; not live account data.
+  重置 2026-10-31 12:00:00 UTC · 3天 00:00:00
+  成功 / fresh 2026-10-28 11:45:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:00 UTC · 0天 00:01:00
+  网络错误：请检查网络后重试。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-31T12:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T11:45:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:00+00:00
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000014 claude.subscription.fable_weekly
+FICTIONAL DEMO · network failure, stale last known · Claude Fable 每周用量
+  已用 110.25% 剩余 0% [##########]
+  网络错误 (network_error) LAST KNOWN 上次已知 STALE 过期
+  Synthetic stale LAST KNOWN observation; latest attempt failed. Fictional synthetic demonstration; not live account data.
+  重置 2026-10-31 12:00:00 UTC · 3天 00:00:00
+  成功 / fresh 2026-10-28 11:45:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:00 UTC · 0天 00:01:00
+  网络错误：请检查网络后重试。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-31T12:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T11:45:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:00+00:00
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000014 claude.subscription.credit_balance
+FICTIONAL DEMO · network failure, stale last known · Claude credits 余额
+  25.00 USD
+  网络错误 (network_error) LAST KNOWN 上次已知 STALE 过期
+  Synthetic stale LAST KNOWN observation; latest attempt failed. Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 11:45:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:00 UTC · 0天 00:01:00
+  网络错误：请检查网络后重试。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T11:45:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:00+00:00
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000015 claude.platform.purchased_balance
+FICTIONAL DEMO · malformed response · Claude Platform 购买余额
+  — 未知 / no data
+  数据格式错误 (schema_error) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:00 UTC · 0天 00:01:00
+  数据格式错误：响应不符合支持的格式。
+
+Replace the Console session, explicitly Discover organizations and select one. API keys do not enable prepaid balance reads.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:00+00:00
+组织: fictional-demo-organization
+-- 00000000-0000-4000-8000-000000000015 claude.platform.promotional_balance
+FICTIONAL DEMO · malformed response · Claude Platform 赠送余额
+  — 未知 / no data
+  数据格式错误 (schema_error) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:00 UTC · 0天 00:01:00
+  数据格式错误：响应不符合支持的格式。
+
+Replace the Console session, explicitly Discover organizations and select one. API keys do not enable prepaid balance reads.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:00+00:00
+组织: fictional-demo-organization
+-- 00000000-0000-4000-8000-000000000015 claude.platform.total_balance
+FICTIONAL DEMO · malformed response · Claude Platform 总余额
+  — 未知 / no data
+  数据格式错误 (schema_error) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  重试 / retry 2026-10-28 12:01:00 UTC · 0天 00:01:00
+  数据格式错误：响应不符合支持的格式。
+
+Replace the Console session, explicitly Discover organizations and select one. API keys do not enable prepaid balance reads.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: 2026-10-28T12:01:00+00:00
+组织: fictional-demo-organization
+-- 00000000-0000-4000-8000-000000000016 claude.subscription.five_hour
+FICTIONAL DEMO · unknown Fable · Claude 5h 用量
+  已用 37.5% 剩余 62.5% [###-------]
+  部分数据 (partial)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-28 14:00:00 UTC · 0天 02:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-28T14:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000016 claude.subscription.weekly
+FICTIONAL DEMO · unknown Fable · Claude 每周用量
+  已用 62.25% 剩余 37.75% [######----]
+  部分数据 (partial)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-31 12:00:00 UTC · 3天 00:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-31T12:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000016 claude.subscription.fable_weekly
+FICTIONAL DEMO · unknown Fable · Claude Fable 每周用量
+  — 未知 / no data
+  部分数据 (partial)
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000016 claude.subscription.credit_balance
+FICTIONAL DEMO · unknown Fable · Claude credits 余额
+  25.00 USD
+  部分数据 (partial)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000017 grok.subscription.shared_pool
+FICTIONAL DEMO · missing products · Grok 共享池
+  已用 45% 剩余 55% [####------]
+  部分数据 (partial)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-29 12:00:00 UTC · 1天 00:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Sign in again with Grok, select the intended auth-file scope, then retry. API keys are local storage only.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-29T12:00:00+00:00
+到期 UTC: —
+属于共享池 fictional-grok-pool
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000017 grok.product.build
+FICTIONAL DEMO · missing products · GrokBuild
+  — 未知 / no data
+  部分数据 (partial)
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Sign in again with Grok, select the intended auth-file scope, then retry. API keys are local storage only.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+属于共享池 fictional-grok-pool
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000017 grok.product.chat
+FICTIONAL DEMO · missing products · GrokChat
+  — 未知 / no data
+  部分数据 (partial)
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Sign in again with Grok, select the intended auth-file scope, then retry. API keys are local storage only.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+属于共享池 fictional-grok-pool
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000018 codex.subscription.weekly
+FICTIONAL DEMO · Codex · Codex weekly (7d)
+  已用 24% 剩余 76% [##--------]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-11-01 12:00:00 UTC · 4天 00:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Run codex login with file-backed credential storage, then select default or auth.json. CODEX_HOME/auth.json (otherwise ~/.codex/auth.json) is read only; API keys, manual bearers and keyring-only Codex login are unsupported. Reconnect after signing in again.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-11-01T12:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000018 codex.subscription.five_hour
+FICTIONAL DEMO · Codex · Codex 5h
+  已用 12.5% 剩余 87.5% [#---------]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-28 15:00:00 UTC · 0天 03:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Run codex login with file-backed credential storage, then select default or auth.json. CODEX_HOME/auth.json (otherwise ~/.codex/auth.json) is read only; API keys, manual bearers and keyring-only Codex login are unsupported. Reconnect after signing in again.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-28T15:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000018 codex.subscription.credits
+FICTIONAL DEMO · Codex · Codex credits 余额
+  137.50 credits
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Run codex login with file-backed credential storage, then select default or auth.json. CODEX_HOME/auth.json (otherwise ~/.codex/auth.json) is read only; API keys, manual bearers and keyring-only Codex login are unsupported. Reconnect after signing in again.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000019 claude.subscription.five_hour
+FICTIONAL DEMO · credits request failed · Claude 5h 用量
+  已用 37.5% 剩余 62.5% [###-------]
+  部分数据 (partial)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-28 14:00:00 UTC · 0天 02:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-28T14:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000019 claude.subscription.weekly
+FICTIONAL DEMO · credits request failed · Claude 每周用量
+  已用 62.25% 剩余 37.75% [######----]
+  部分数据 (partial)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-31 12:00:00 UTC · 3天 00:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-31T12:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000019 claude.subscription.fable_weekly
+FICTIONAL DEMO · credits request failed · Claude Fable 每周用量
+  已用 110.25% 剩余 0% [##########]
+  部分数据 (partial)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-31 12:00:00 UTC · 3天 00:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-31T12:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000019 claude.subscription.credit_balance
+FICTIONAL DEMO · credits request failed · Claude credits 余额
+  — 未知 / no data
+  部分数据 (partial)
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  部分数据缺失。
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-00000000001a openai.platform.available_balance
+FICTIONAL DEMO · OpenAI session expired · OpenAI 可用余额
+  — 未知 / no data
+  需要重新连接 (auth_required) STALE 过期
+  Synthetic missing or malformed field; current value unknown, never zero.
+  成功 / fresh — · 尝试 / attempt 2026-10-28 12:00:00 UTC
+  需要重新连接：请用支持的凭据重新连接。
+
+Sign in at platform.openai.com, copy a new dashboard session key, then edit this account and paste it. Session keys expire within days and are never refreshed here. Enter the organization ID (org-...) from the organization settings. API keys (sk-...) do not work.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: —
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: org-FictionalDemo0001

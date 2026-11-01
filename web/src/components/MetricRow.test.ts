@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import css from "../styles.css?raw";
 import type { Metric } from "../types";
+import { raw } from "../i18n/render";
 import { MetricRow } from "./MetricRow";
 
 const NOW = Date.parse("2026-10-28T12:00:00Z");
@@ -11,7 +12,7 @@ const RESET = "2026-10-28T14:00:00Z";
 function metric(overrides: Partial<Metric>): Metric {
   return {
     id: "grok.product.build",
-    label: "GrokBuild",
+    label: raw("GrokBuild"),
     state: "ready",
     source: { kind: "private_http", contract: "test", version_sensitive: false },
     quota: null,
@@ -94,7 +95,7 @@ describe("MetricRow product share", () => {
 
   it("labels an unknown Console balance as a balance, not a quota", () => {
     const html = render(
-      metric({ id: "claude.platform.purchased_balance", label: "Purchased", shared_pool_id: null, state: "unknown" }),
+      metric({ id: "claude.platform.purchased_balance", label: raw("Purchased"), shared_pool_id: null, state: "unknown" }),
       true,
     );
     expect(text(html)).toContain("余额 —");
@@ -127,10 +128,10 @@ describe("MetricRow balance mismatch", () => {
   const total = (overrides: Partial<Metric> = {}) =>
     metric({
       id: "claude.platform.total_balance",
-      label: "Claude Platform 总余额",
+      label: raw("Claude Platform 总余额"),
       shared_pool_id: null,
       balance: { minor: 1451, currency: "USD", exponent: 2 },
-      detail: DIFF,
+      detail: raw(DIFF),
       ...overrides,
     });
   const renderTotal = (m: Metric, expanded = false) =>
@@ -169,7 +170,7 @@ describe("MetricRow balance mismatch", () => {
   });
 
   it("leaves an ordinary row note as its own line", () => {
-    const m = total({ detail: "note" });
+    const m = total({ detail: raw("note") });
     const html = renderToStaticMarkup(createElement(MetricRow, { id: m.id, metric: m, now: NOW, detail: "note" }));
     expect(html).toContain('<p class="row__detail">note</p>');
     expect(html).not.toContain("row__reset--mismatch");

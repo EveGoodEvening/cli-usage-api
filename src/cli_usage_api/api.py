@@ -59,7 +59,15 @@ from starlette.types import Receive, Scope, Send
 
 from cli_usage_api.accounts import _reject_constant, _unique_object, credential_identity
 from cli_usage_api.demo import DemoSource
-from cli_usage_api.domain import Account, Snapshot, format_timestamp
+from cli_usage_api.domain import (
+    SCHEMA_VERSION,
+    Account,
+    Msg,
+    Snapshot,
+    format_timestamp,
+    msg,
+)
+from cli_usage_api.i18n import normalize_language, t
 from cli_usage_api.operations import (
     UUID_PATTERN,
     AccountOperations,
@@ -936,6 +944,8 @@ class UsageApi:
             now = hub.now()
             return {
                 "mode": hub.mode,
+                # 2: metric labels/details are {key, params}/{join, parts}; diagnostics {code}.
+                "schema_version": SCHEMA_VERSION,
                 "server_time": format_timestamp(now),
                 "accounts": [account_view(hub, account, now) for account in hub.accounts],
             }
@@ -1208,13 +1218,17 @@ class EmbeddedServer:
         self.failed = False
 
     @property
-    def note(self) -> str:
+    def note(self) -> Msg | None:
         if self.failed:
-            return f"API {self.address} 已停止"
+            return msg("service.api.stopped", address=self.address)
         if self._task is None or self._stopping:
-            return ""
-        auth = "无认证（本机演示）" if self.api.auth_mode == "none" else "令牌认证"
-        return f"API {self.address} {auth}"
+            return None
+        key = (
+            "service.api.running_open"
+            if self.api.auth_mode == "none"
+            else "service.api.running_token"
+        )
+        return msg(key, address=self.address)
 
     @property
     def running(self) -> bool:
@@ -1259,7 +1273,10 @@ class EmbeddedServer:
             if host is not None:
                 with contextlib.suppress(Exception):
                     host.notify(
-                        "API 服务已意外停止；仪表盘继续运行。重启 usage --api 以恢复。",
+                        t(
+                            "service.api.crashed",
+                            normalize_language(getattr(host, "language", "zh")),
+                        ),
                         title="API",
                         severity="error",
                         timeout=30,

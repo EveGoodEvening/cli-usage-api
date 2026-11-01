@@ -10,6 +10,7 @@ import type {
   Capabilities,
   CreateAccountBody,
   Dashboard,
+  Lang,
   MutationResult,
   PrepareBody,
   PrepareResult,
@@ -17,6 +18,8 @@ import type {
   UpdateAccountBody,
 } from "./types";
 import type { Credentials } from "./auth";
+import { UI } from "./i18n/ui";
+import { normalizeSnapshotText } from "./i18n/normalize";
 
 export type ApiErrorKind =
   | "unauthorized"
@@ -71,39 +74,11 @@ export const KNOWN_ERROR_CODES: ReadonlySet<string> = new Set([
   "internal_error",
 ]);
 
-/** Fixed display text per server code. Server-supplied text is never rendered. */
-export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
-  read_only: "服务器为只读模式，不能修改账号。",
-  not_found: "账号已不存在，已重新载入。",
-  conflict: "账号列表已更新，已重新载入，请再试一次。",
-  secure_store_unavailable: "服务器没有可用的加密密钥环，未保存任何更改。可改选“仅本次会话”。",
-  config_unavailable: "服务器无法读写账号配置（权限或旧版配置需在终端迁移），未做任何更改。",
-  prepare_expired: "读取结果已过期或登录已变化，请重新读取。",
-  discovery_failed: "连接失败：检查 sessionKey、登录状态（Claude 登录需要 user:profile 权限）后重试。",
-  discovery_busy: "读取请求过于频繁，请稍后重试。",
-  no_choices: "没有找到可选的组织。请重新登录后重试。",
-  organization_required: "请填写 OpenAI 组织 ID（org-…）。",
-  invalid_organization: "OpenAI 组织 ID 格式无效：应为 org- 加 8–64 个字母或数字。",
-  organization_reselect_required:
-    "登录已变化：请重新发现并明确选择 credits 余额组织，或选择“不读取 credits 余额”。",
-  credential_unavailable:
-    "服务器读不到这个凭据：确认文件存在、属于服务进程用户且权限为 0600，或重新登录对应 CLI。",
-  invalid_secret: "凭据格式无效：只输入值本身，不要包含请求头或 HAR。",
-  invalid_reference: "请填写“默认位置”，或服务器上 auth.json（Claude 为 .credentials.json）的绝对路径。",
-  invalid_label: "名称不能为空。",
-  invalid_poll_interval: "刷新间隔必须是 30 到 3600 之间的整数。",
-  invalid_kind: "该服务不支持这种凭据。",
-  selection_required: "请先读取并明确选择。",
-  invalid_choice: "请先读取并明确选择。",
-  persist_required: "请选择凭据保存方式。",
-  secret_required: "请输入凭据。",
-  too_many_accounts: "账号数量已达上限（100）。",
-  payload_too_large: "内容过大。",
-  request_timeout: "请求超时，未做任何更改。",
-  save_failed: "保存失败，未做任何更改。",
-  credential_cleanup_failed: "保存失败，未做任何更改。",
-  internal_error: "保存失败，未做任何更改。",
-};
+/**
+ * Fixed zh display text per server code (UI.<lang>.errorCodes has every language).
+ * Server-supplied text is never rendered.
+ */
+export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = UI.zh.errorCodes;
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -128,22 +103,18 @@ export class ApiError extends Error {
   }
 }
 
-export const API_ERROR_MESSAGES: Record<ApiErrorKind, string> = {
-  unauthorized: "令牌无效或已撤销。请输入有效的 API 令牌。",
-  rate_limited: "令牌未通过验证，且失败次数过多，服务器暂时拒绝请求。请在倒计时结束后重新输入有效令牌。",
-  forbidden: "API 拒绝了这个请求。",
-  not_found: "API 没有这个地址。检查 API 地址是否指向 usage api serve。",
-  conflict: "账号列表已更新，请重新载入后再试。",
-  invalid: "请求无效，未做任何更改。",
-  expired: "读取结果已过期，请重新读取。",
-  unavailable: "服务器暂时无法处理这个请求，未做任何更改。",
-  too_large: "内容过大。",
-  server: "服务器出错，请稍后重试。",
-  timeout: "API 没有在时限内响应（读取 10 秒，发现组织 40 秒）。",
-  network: "无法连接 API。检查地址、服务是否在运行，以及 --allow-origin 是否包含本页面的来源。",
-  http: "API 返回了意外的状态码。",
-  invalid_response: "API 返回的数据不符合预期格式。",
-};
+/** zh text per error kind (UI.<lang>.apiErrors has every language). */
+export const API_ERROR_MESSAGES: Record<ApiErrorKind, string> = UI.zh.apiErrors;
+
+/**
+ * An error's display text in `lang`: its whitelisted server code, else its kind.
+ * `ApiError.message` stays zh (Error semantics); display sites call this.
+ */
+export function apiErrorText(error: ApiError, lang: Lang = "zh"): string {
+  const ui = UI[lang];
+  const byCode = error.code !== null ? (ui.errorCodes as Record<string, string>)[error.code] : undefined;
+  return byCode ?? ui.apiErrors[error.kind];
+}
 
 export interface UsageClient {
   readonly baseUrl: string;
@@ -259,6 +230,8 @@ function isAccountView(value: unknown): value is AccountView {
     if (!snapshot.metrics.every((m) => isObject(m) && typeof m.id === "string" && typeof m.state === "string")) {
       return false;
     }
+    // Message text is normalized in place: unusable parts are dropped, never the dashboard.
+    normalizeSnapshotText(snapshot);
   }
   return value.freshness === null || isObject(value.freshness);
 }
@@ -267,6 +240,7 @@ export function isDashboard(value: unknown): value is Dashboard {
   return (
     isObject(value) &&
     (value.mode === "live" || value.mode === "demo") &&
+    (value.schema_version === undefined || Number.isSafeInteger(value.schema_version)) &&
     typeof value.server_time === "string" &&
     Array.isArray(value.accounts) &&
     value.accounts.every(isAccountView)

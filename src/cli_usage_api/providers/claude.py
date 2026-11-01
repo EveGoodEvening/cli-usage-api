@@ -11,10 +11,13 @@ from cli_usage_api.domain import (
     Diagnostic,
     DomainError,
     FetchState,
+    Joiner,
     Metric,
     MetricId,
     MetricState,
     Money,
+    Msg,
+    MsgText,
     ProviderId,
     QuotaValue,
     ResolvedCredential,
@@ -23,9 +26,12 @@ from cli_usage_api.domain import (
     SourceRef,
     TransportError,
     claude_organization_id,
-    format_timestamp,
+    join,
+    metric_label_msg,
+    msg,
     parse_timestamp,
     percent,
+    safe_money,
     utc_datetime,
     validate_credential_binding,
 )
@@ -39,8 +45,8 @@ from cli_usage_api.transport import (
 
 _PROVIDER = ProviderId.CLAUDE_SUBSCRIPTION
 _SOURCE = SourceRef(SourceKind.PRIVATE_HTTP, "claude.oauth.usage", version_sensitive=True)
-_LABELS = ("Claude 5 小时", "Claude 每周", "Claude Fable 每周")
-_MISSING = "本次未返回。"
+_LABELS = tuple(metric_label_msg(metric_id) for metric_id in REQUIRED_METRIC_IDS[_PROVIDER])
+_MISSING = msg("claude.missing")
 
 
 def _reset(value: object) -> datetime | None:
@@ -113,7 +119,7 @@ def _fable(payload: dict) -> tuple[tuple[QuotaValue, datetime | None, bool] | No
     return None, False
 
 
-_EXTRA_LABEL = "Claude 额外用量"
+_EXTRA_LABEL = metric_label_msg(MetricId.CLAUDE_EXTRA_USAGE)
 # Explicit ISO 4217 minor-unit exponents; unknown codes leave amounts unknown
 # rather than guessing a scale (and absent currency never defaults to USD).
 _CURRENCY_EXPONENTS = MappingProxyType(
@@ -130,9 +136,6 @@ _CURRENCY_EXPONENTS = MappingProxyType(
     }
 )  # fmt: skip
 _MAX_MINOR_UNITS = 10**15
-_EXTRA_PERIOD_NOTE = (
-    "Extra usage spend in the current billing period; the server provides no reset time."
-)
 
 
 def _currency(value: object) -> tuple[str | None, int | None]:
@@ -176,7 +179,7 @@ def _extra_usage(payload: dict) -> Metric | None:
             _EXTRA_LABEL,
             MetricState.UNKNOWN,
             _SOURCE,
-            detail="Extra usage format is invalid; values are unknown.",
+            detail=msg("claude.extra.malformed"),
         )
     enabled = raw.get("is_enabled")
     if type(enabled) is not bool:
@@ -185,41 +188,41 @@ def _extra_usage(payload: dict) -> Metric | None:
             _EXTRA_LABEL,
             MetricState.UNKNOWN,
             _SOURCE,
-            detail="Extra usage status is missing or invalid; values are unknown.",
+            detail=msg("claude.extra.status_invalid"),
         )
-    notes = []
+    notes: list[Msg] = []
     if not enabled:
-        notes.append("Extra usage is currently unavailable.")
+        notes.append(msg("claude.extra.unavailable"))
         reason = raw.get("disabled_reason")
         if isinstance(reason, str) and re.fullmatch(r"[a-z0-9_]{1,64}", reason):
-            notes.append(f"Reason: {reason}.")
-    notes.append(_EXTRA_PERIOD_NOTE)
+            notes.append(msg("claude.extra.reason", reason=reason))
+    notes.append(msg("claude.extra.period"))
 
     currency, exponent = _currency(raw.get("currency"))
 
-    def money(key: str, label: str) -> Money | None:
+    def money(key: str, invalid: str) -> Money | None:
         value = raw.get(key)
         if value is None:
             return None
         minor = _minor_units(value)
         if minor is None:
-            notes.append(f"Reported {label} is invalid; amount unknown.")
+            notes.append(msg(invalid))
             return None
         if exponent is None:
             return None
         return Money(minor, currency, exponent)
 
-    spent = money("used_credits", "spend")
+    spent = money("used_credits", "claude.extra.spend_invalid")
     has_cap = "monthly_limit" in raw and raw["monthly_limit"] is not None
-    spend_limit = money("monthly_limit", "monthly limit")
+    spend_limit = money("monthly_limit", "claude.extra.limit_invalid")
     unlimited = enabled and "monthly_limit" in raw and raw["monthly_limit"] is None
     if unlimited:
-        notes.append("No monthly spending cap.")
+        notes.append(msg("claude.extra.no_cap"))
     elif "monthly_limit" not in raw:
-        notes.append("Monthly spending cap is not reported; cap is unknown.")
+        notes.append(msg("claude.extra.cap_unreported"))
     has_amount = raw.get("used_credits") is not None or has_cap
     if exponent is None and has_amount:
-        notes.append("Currency is missing or unsupported; amounts are unknown.")
+        notes.append(msg("claude.extra.currency_unsupported"))
 
     quota = None
     utilization = raw.get("utilization")
@@ -231,14 +234,14 @@ def _extra_usage(payload: dict) -> Metric | None:
                 )
             )
         except DomainError:
-            notes.append("Reported cap utilization is invalid; utilization unknown.")
+            notes.append(msg("claude.extra.utilization_invalid"))
     return Metric(
         MetricId.CLAUDE_EXTRA_USAGE,
         _EXTRA_LABEL,
         MetricState.READY,
         _SOURCE,
         quota=quota,
-        detail=" ".join(notes),
+        detail=join(Joiner.SPACE, *notes),
         spent=spent,
         spend_limit=spend_limit,
         unlimited=unlimited,
@@ -248,21 +251,21 @@ def _extra_usage(payload: dict) -> Metric | None:
 _CREDITS_SOURCE = SourceRef(
     SourceKind.PRIVATE_HTTP, "claude.oauth.prepaid.credits", version_sensitive=True
 )
-_CREDITS_LABEL = "Claude credits 余额"
+_CREDITS_LABEL = metric_label_msg(MetricId.CLAUDE_CREDIT_BALANCE)
 _CREDITS_RATE_LIMIT_COOLDOWN = timedelta(seconds=180)
 _CREDITS_FAILURES = MappingProxyType(
     {
-        "auth_required": "未授权：请重新连接账号。",
-        "permission_denied": "无计费权限，或此方案不支持预付 credits。",
-        "organization_not_found": "找不到组织：请在账号设置中重新选择。",
-        "rate_limited": "限流：到重试时间后再读取。",
-        "schema_error": "响应格式无效。",
+        "auth_required": msg("claude.credits.fail.auth_required"),
+        "permission_denied": msg("claude.credits.fail.permission_denied"),
+        "organization_not_found": msg("claude.credits.fail.organization_not_found"),
+        "rate_limited": msg("common.rate_limited_read"),
+        "schema_error": msg("claude.credits.fail.schema_error"),
     }
 )
-_CREDITS_FALLBACK = "读取失败。"
+_CREDITS_FALLBACK = msg("claude.credits.fail.fallback")
 
 
-def _credits_unknown(detail: str) -> Metric:
+def _credits_unknown(detail: MsgText) -> Metric:
     return Metric(
         MetricId.CLAUDE_CREDIT_BALANCE,
         _CREDITS_LABEL,
@@ -272,7 +275,7 @@ def _credits_unknown(detail: str) -> Metric:
     )
 
 
-def _promo_summary(raw: object, currency: str, exponent: int, now: datetime) -> str | None:
+def _promo_summary(raw: object, currency: str, exponent: int, now: datetime) -> MsgText | None:
     """Summarize promotional tranches as detail only; never Grants or a balance.
 
     Remaining promo amounts are already included in the reported balance, and
@@ -281,7 +284,7 @@ def _promo_summary(raw: object, currency: str, exponent: int, now: datetime) -> 
     if raw is None:
         return None
     if not isinstance(raw, list):
-        return "促销信息格式无效。"
+        return msg("claude.promo.malformed")
     active = 0
     total = 0
     expired = 0
@@ -308,17 +311,16 @@ def _promo_summary(raw: object, currency: str, exponent: int, now: datetime) -> 
         active += 1
         total += remaining
         nearest = expiry if nearest is None else min(nearest, expiry)
-    notes = []
-    if active:
-        notes.append(
-            f"含促销 {Money(total, currency, exponent).format()}（{active} 笔），"
-            f"最早 {format_timestamp(nearest)[:10]} 到期。"
-        )
-    if expired:
-        notes.append(f"{expired} 笔促销已过期。")
-    if invalid:
-        notes.append("部分促销条目无效。")
-    return "".join(notes)
+    amount = Money(total, currency, exponent)
+    if active and not safe_money(amount):
+        # A sum no surface can show exactly is not a usable promo summary.
+        active, invalid = 0, True
+    return join(
+        Joiner.SENTENCES,
+        msg("claude.promo.active", amount=amount, count=active, date=nearest) if active else None,
+        msg("claude.promo.expired", count=expired) if expired else None,
+        msg("claude.promo.invalid") if invalid else None,
+    )
 
 
 def _credit_balance(payload: object, now: datetime) -> Metric:
@@ -328,22 +330,28 @@ def _credit_balance(payload: object, now: datetime) -> Metric:
     currency, exponent = _currency(payload.get("currency"))
     raw_amount = payload.get("amount")
     amount = _minor_units(raw_amount)
-    notes = []
+    notes: list[MsgText] = []
     if amount is None:
-        notes.append("金额无效。" if raw_amount is not None else "未返回金额。")
+        notes.append(
+            msg("claude.credits.amount_invalid")
+            if raw_amount is not None
+            else msg("claude.credits.amount_missing")
+        )
     if currency is None:
-        notes.append("币种缺失或不受支持。")
+        notes.append(msg("claude.credits.currency_unsupported"))
     if amount is None or currency is None:
-        return _credits_unknown("".join(notes))
+        return _credits_unknown(join(Joiner.SENTENCES, *notes))
     reload = payload.get("auto_reload_settings")
     enabled = reload.get("enabled") if isinstance(reload, dict) else None
     if type(enabled) is bool:
-        notes.append(f"自动充值{'开' if enabled else '关'}。")
+        notes.append(
+            msg("claude.credits.auto_reload_on" if enabled else "claude.credits.auto_reload_off")
+        )
     months = payload.get("expiry_policy_months")
     if type(months) is int and 0 < months <= 1200:
-        notes.append(f"有效期 {months} 个月。")
+        notes.append(msg("claude.credits.expiry_months", months=months))
     promo = _promo_summary(payload.get("promo_tranches"), currency, exponent, now)
-    if promo:
+    if promo is not None:
         notes.append(promo)
     return Metric(
         MetricId.CLAUDE_CREDIT_BALANCE,
@@ -351,7 +359,7 @@ def _credit_balance(payload: object, now: datetime) -> Metric:
         MetricState.READY,
         _CREDITS_SOURCE,
         balance=Money(amount, currency, exponent),
-        detail="".join(notes) or None,
+        detail=join(Joiner.SENTENCES, *notes),
     )
 
 
@@ -452,7 +460,7 @@ class ClaudeProvider:
             if window is None:
                 partial = True
                 detail = (
-                    "Fable 窗口数值冲突。"
+                    msg("claude.fable_conflict")
                     if metric_id == self.metric_ids[2] and conflict
                     else _MISSING
                 )

@@ -10,7 +10,9 @@ from cli_usage_api.domain import (
     Diagnostic,
     DomainError,
     FetchState,
+    Joiner,
     Metric,
+    MetricId,
     MetricState,
     ProviderId,
     QuotaValue,
@@ -19,8 +21,12 @@ from cli_usage_api.domain import (
     SourceKind,
     SourceRef,
     TransportError,
+    join,
+    metric_label_msg,
+    msg,
     parse_timestamp,
     percent,
+    raw,
     sanitize_text,
     utc_datetime,
     validate_credential_binding,
@@ -29,9 +35,16 @@ from cli_usage_api.transport import Transport
 
 _PROVIDER = ProviderId.GROK_SUBSCRIPTION
 _SOURCE = SourceRef(SourceKind.PRIVATE_HTTP, "grok.cli.billing.credits", version_sensitive=True)
-_LABELS = ("Grok 共享池", "GrokBuild", "GrokChat")
-MISSING_DETAIL = "Usage is unavailable in this response; missing does not mean zero."
-_POOL_UNKNOWN = "与共享池关系未知。"
+_LABELS = tuple(metric_label_msg(metric_id) for metric_id in REQUIRED_METRIC_IDS[_PROVIDER])
+# Consumers drop this key structurally (e.g. a hoisted shared-pool note).
+MISSING_KEY = "grok.missing"
+_MISSING = msg(MISSING_KEY)
+_POOL_UNKNOWN = msg("grok.pool_unknown")
+_PERIODS = {
+    "weekly": "grok.period.weekly",
+    "monthly": "grok.period.monthly",
+    "period": "grok.period.other",
+}
 
 
 def _percent(value: object) -> Decimal:
@@ -144,21 +157,21 @@ class GrokProvider:
         unified = config.get("isUnifiedBillingUser") is True
         # The informational breakdown has no documented sum-to-total invariant.
         products = _products(config, aggregate, omitted_zero=omitted_zero)
-        detail = [] if aggregate is not None else [MISSING_DETAIL]
-        detail.append(f"周期 {period}。")
+        detail = [] if aggregate is not None else [_MISSING]
+        detail.append(msg(_PERIODS[period]))
         if not unified:
             detail.append(_POOL_UNKNOWN)
         elif bad_period:
-            detail.append("周期重置时间无效。")
+            detail.append(msg("grok.period_reset_invalid"))
         tier = config.get("subscriptionTier", config.get("subscription_tier"))
         if tier is None:
             tier = payload.get("subscriptionTier", payload.get("subscription_tier"))
         if isinstance(tier, str):
-            detail.append(f"方案 {sanitize_text(tier, max_length=120)}。")
+            detail.append(msg("grok.plan", tier=sanitize_text(tier, max_length=120)))
         metrics = [
             Metric(
                 self.metric_ids[0],
-                _LABELS[0] if unified else "Grok reported aggregate",
+                _LABELS[0] if unified else msg("metric_alt.grok_aggregate"),
                 MetricState.READY if aggregate is not None else MetricState.UNKNOWN,
                 _SOURCE,
                 quota=QuotaValue(used_percent=aggregate)
@@ -167,7 +180,7 @@ class GrokProvider:
                 # Without proven pool semantics the aggregate is consumption only.
                 share_percent=aggregate if not unified else None,
                 reset_at=reset if unified and aggregate is not None else None,
-                detail=" ".join(detail),
+                detail=join(Joiner.SPACE, *detail),
             )
         ]
         names = [("GrokBuild", self.metric_ids[1]), ("GrokChat", self.metric_ids[2])]
@@ -180,13 +193,15 @@ class GrokProvider:
         for name, metric_id in names:
             used = None if products is None else products.get(name)
             linked = unified and aggregate is not None and used is not None
-            product_detail = MISSING_DETAIL
+            product_detail = _MISSING
             if used is not None:
-                product_detail = "占共享池额度。" if linked else _POOL_UNKNOWN
+                product_detail = msg("grok.pool_share") if linked else _POOL_UNKNOWN
             metrics.append(
                 Metric(
                     metric_id,
-                    sanitize_text(name, max_length=120) or metric_id,
+                    metric_label_msg(metric_id)
+                    if metric_id in (MetricId.GROK_BUILD, MetricId.GROK_CHAT)
+                    else raw(sanitize_text(name, max_length=120) or metric_id),
                     MetricState.READY if used is not None else MetricState.UNKNOWN,
                     _SOURCE,
                     # QuotaValue derives 100-used: product consumption is a share,
@@ -228,7 +243,7 @@ class GrokProvider:
         return Snapshot(
             account_id=account.id,
             metrics=tuple(
-                Metric(metric_id, label, MetricState.UNKNOWN, _SOURCE, detail=MISSING_DETAIL)
+                Metric(metric_id, label, MetricState.UNKNOWN, _SOURCE, detail=_MISSING)
                 for metric_id, label in zip(self.metric_ids, _LABELS, strict=True)
             ),
             grants=(),

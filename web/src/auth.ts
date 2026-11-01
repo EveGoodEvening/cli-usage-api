@@ -21,6 +21,7 @@ export interface Storages {
 export const CREDENTIALS_KEY = "usage-web.credentials.v1";
 export const BASE_URL_KEY = "usage-web.base-url";
 export const THEME_KEY = "usage-web.theme";
+export const LANG_KEY = "usage-web.lang";
 
 const MAX_TOKEN_LENGTH = 512;
 
@@ -149,4 +150,17 @@ export function loadTheme(storages: Storages): ThemeChoice {
 export function saveTheme(storages: Storages, theme: ThemeChoice): void {
   if (theme === "system") remove(storages.local, THEME_KEY);
   else write(storages.local, THEME_KEY, theme);
+}
+
+export type LangChoice = "zh" | "en";
+
+/** The stored interface language: only "zh" or "en"; anything else, or no storage, is zh. */
+export function loadLang(storages: Storages): LangChoice {
+  return read(storages.local, LANG_KEY) === "en" ? "en" : "zh";
+}
+
+/** zh is the default and removes the key, like the system theme. */
+export function saveLang(storages: Storages, lang: LangChoice): void {
+  if (lang === "zh") remove(storages.local, LANG_KEY);
+  else write(storages.local, LANG_KEY, lang);
 }

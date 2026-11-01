@@ -23,10 +23,11 @@ from cli_usage_api.domain import (
     ResolvedCredential,
     SourceKind,
     SourceRef,
+    msg,
+    raw,
 )
 from cli_usage_api.providers.claude import ClaudeProvider
 from cli_usage_api.providers.codex import CodexProvider
-from cli_usage_api.providers.grok import MISSING_DETAIL as GROK_MISSING
 from cli_usage_api.transport import Transport
 
 
@@ -288,7 +289,7 @@ async def test_snapshot_extras_follow_emission_order_and_preserve_unknown_truth(
             product,
             id="grok.product.other.first",
             label="First other product",
-            detail="Reported consumption share: 10%. Not an independent quota.",
+            detail=raw("Reported consumption share: 10%. Not an independent quota."),
             quota=None,
             share_percent=Decimal(10),
         )
@@ -297,7 +298,7 @@ async def test_snapshot_extras_follow_emission_order_and_preserve_unknown_truth(
             id="grok.product.other.unknown",
             label="Unknown other product",
             state=MetricState.UNKNOWN,
-            detail=GROK_MISSING,
+            detail=msg("grok.missing"),
             shared_pool_id=None,
             reset_at=None,
             share_percent=None,

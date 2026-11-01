@@ -439,3 +439,12 @@ acceptance record. Keep implementation and authenticated/live acceptance separat
   amount on the label line and drop an empty second line. Claude credits appear only
   when the Claude subscription account has a saved organization; a web view that shows
   them may be served by a different host/config than the local TUI.
+- i18n is keys + params: providers/domain emit language-neutral `Msg`/`MsgJoin`
+  (catalog key + typed params; dashboard `schema_version: 2`), never prose. The single
+  catalog `src/cli_usage_api/i18n/messages.json` is byte-mirrored to the web with
+  Python-rendered vectors by `scripts/sync_web_i18n.py` (rerun after catalog edits);
+  surface-only text lives in `i18n/tui.py` and `web/src/i18n/ui.ts`. zh is the
+  byte-identical default; TUI language persists next to theme, web in localStorage,
+  independently. Web param validation must accept exactly what Python emits: code-point
+  text lengths, `str(Decimal)` exponent forms, and money minor units bounded to
+  `MAX_SAFE_INTEGER` on the Python side. Measure layout with the rendered language.

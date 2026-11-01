@@ -135,6 +135,29 @@ describe("relative time", () => {
     expect(shortLocal(local + 24 * 3600_000, local)).toBe("明天 09:00");
     expect(shortLocal(new Date(2027, 0, 2, 8, 5).getTime(), local)).toBe("2027-01-02 08:05");
   });
+
+  it("uses the shared English vocabulary in en", () => {
+    expect(span(9, {}, "en")).toBe("9s");
+    expect(span(240, {}, "en")).toBe("4m");
+    expect(span(245, { precise: true }, "en")).toBe("4m 05s");
+    expect(span(3 * 3600 + 12 * 60, {}, "en")).toBe("3h 12m");
+    expect(span(2 * 86400 + 3 * 3600, {}, "en")).toBe("2d 3h");
+    expect(span(2 * 86400 + 3 * 3600, { coarse: true }, "en")).toBe("2d");
+    expect(relativeUntil(now + 245_000, now, true, "en")).toBe("in 4m 05s");
+    expect(relativeUntil(now + 7200_000, now, false, "en")).toBe("in 2h");
+    expect(relativeUntil(now, now, false, "en")).toBe("Awaiting refresh");
+    expect(relativeAge(now - 600_000, now, "en")).toBe("10m ago");
+    expect(relativeAge(now - 30_000, now, "en")).toBe("just now");
+    // 2026-10-28 is a Wednesday.
+    const local = new Date(2026, 9, 28, 9, 0, 0).getTime();
+    expect(shortLocal(local + 5 * 3600_000, local, "en")).toBe("Today 14:00");
+    expect(shortLocal(local - 24 * 3600_000, local, "en")).toBe("Yesterday 09:00");
+    expect(shortLocal(local + 24 * 3600_000, local, "en")).toBe("Tomorrow 09:00");
+    expect(shortLocal(new Date(2026, 9, 30, 12, 0).getTime(), local, "en")).toBe("Fri 12:00");
+    expect(shortLocal(new Date(2026, 9, 30, 12, 0).getTime(), local)).toBe("周五 12:00");
+    expect(shortLocal(new Date(2026, 10, 1, 12, 0).getTime(), local, "en")).toBe("Sun 12:00");
+    expect(shortLocal(new Date(2027, 0, 2, 8, 5).getTime(), local, "en")).toBe("2027-01-02 08:05");
+  });
 });
 
 describe("time zone presentation", () => {
@@ -175,6 +198,13 @@ describe("time zone presentation", () => {
   it("keeps unknown as a dash", () => {
     expect(fullLocalZoned(null)).toBe(UNKNOWN);
     expect(timeTitle(null, null, "重置 ")).toBe("重置 —");
+  });
+
+  it("titles a time in English with ASCII punctuation", () => {
+    withTZ("Asia/Shanghai", () => {
+      const title = timeTitle("2026-10-28T14:00:00Z", instant, "Resets ", "en");
+      expect(title).toBe("Resets Local 2026-10-28 22:00:00 (Asia/Shanghai, UTC+08:00)\nUTC 2026-10-28T14:00:00Z");
+    });
   });
 
   it("titles a time with local time, zone and the raw UTC", () => {

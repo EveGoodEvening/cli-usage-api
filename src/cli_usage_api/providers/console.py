@@ -12,16 +12,22 @@ from cli_usage_api.domain import (
     FetchState,
     Grant,
     GrantCategory,
+    Joiner,
     Metric,
     MetricState,
     Money,
+    MsgText,
     ProviderId,
     ResolvedCredential,
     Snapshot,
     SourceKind,
     SourceRef,
     TransportError,
+    join,
+    metric_label_msg,
+    msg,
     parse_timestamp,
+    safe_money,
     sanitize_text,
     utc_datetime,
     validate_credential_binding,
@@ -32,7 +38,7 @@ _PROVIDER = ProviderId.CLAUDE_PLATFORM
 _SOURCE = SourceRef(
     SourceKind.PRIVATE_HTTP, "claude.platform.prepaid.credits", version_sensitive=True
 )
-_LABELS = ("Claude Platform 购买余额", "Claude Platform 赠送余额", "Claude Platform 总余额")
+_LABELS = tuple(metric_label_msg(metric_id) for metric_id in REQUIRED_METRIC_IDS[_PROVIDER])
 _ORGANIZATION = re.compile(r"[A-Za-z0-9-]{1,64}")
 _COOKIE = re.compile(r"[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]+")
 
@@ -78,21 +84,21 @@ def _units(payload: dict) -> tuple[str, int]:
 
 def _category(
     raw: object, category: GrantCategory, currency: str, exponent: int, now: datetime
-) -> tuple[Money | None, tuple[Grant, ...], datetime | None, str | None, bool]:
+) -> tuple[Money | None, tuple[Grant, ...], datetime | None, MsgText | None, bool]:
     if not isinstance(raw, list):
-        return None, (), None, "赠款列表缺失或无效。", True
+        return None, (), None, msg("console.grants.list_invalid"), True
     grants = []
     uncertain = False
     total = 0
     expiries = []
     for entry in raw:
         if not isinstance(entry, dict):
-            return None, (), None, "赠款无效。", True
+            return None, (), None, msg("console.grants.grant_invalid"), True
         try:
             granted = Money(entry.get("granted_amount_minor_units"), currency, exponent)
             remaining = Money(entry.get("remaining_amount_minor_units"), currency, exponent)
         except DomainError:
-            return None, (), None, "赠款金额无效。", True
+            return None, (), None, msg("console.grants.amount_invalid"), True
         expiry = None
         try:
             expiry = parse_timestamp(entry.get("expires_at"))
@@ -113,16 +119,16 @@ def _category(
             total += remaining.minor
             if expiry is not None:
                 expiries.append(expiry)
-    details = []
-    if uncertain:
-        details.append("部分赠款到期时间未知，已计入。")
-    if any(grant.program_id == "subscription_api_credit" for grant in grants):
-        details.append("含订阅赠送的 API credits。")
+    subscription = any(grant.program_id == "subscription_api_credit" for grant in grants)
     return (
         Money(total, currency, exponent),
         tuple(grants),
         min(expiries, default=None),
-        "".join(details) or None,
+        join(
+            Joiner.SENTENCES,
+            msg("console.grants.expiry_unknown") if uncertain else None,
+            msg("console.grants.subscription_credits") if subscription else None,
+        ),
         uncertain,
     )
 
@@ -230,11 +236,11 @@ class ConsoleProvider:
             if total is not None and all(category[0] is not None for category in categories)
             else None
         )
-        if difference:
-            difference_text = Money(difference, currency, exponent).format()
-            total_detail = f"总额 − 明细合计 = {difference_text}"
+        if difference and safe_money(gap := Money(difference, currency, exponent)):
+            # An unrepresentable gap keeps only the balance_mismatch advisory.
+            total_detail = msg("console.total_mismatch", difference=gap)
         if total is None:
-            total_detail = "总额缺失或无效。"
+            total_detail = msg("console.total_invalid")
         metrics = tuple(
             Metric(
                 metric_id,
@@ -299,7 +305,7 @@ class ConsoleProvider:
                     label,
                     MetricState.UNKNOWN,
                     _SOURCE,
-                    detail="余额不可用。",
+                    detail=msg("common.balance_unavailable"),
                 )
                 for metric_id, label in zip(self.metric_ids, _LABELS, strict=True)
             ),

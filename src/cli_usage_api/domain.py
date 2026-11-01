@@ -17,6 +17,8 @@ from types import MappingProxyType
 from typing import Any
 from uuid import UUID, uuid4
 
+from cli_usage_api.i18n.catalog import CATALOG, Joiner, template
+
 
 class DomainError(ValueError):
     """Invalid local value, with no offending input in its message."""
@@ -151,31 +153,34 @@ class GrantCategory(StrEnum):
     PROMOTIONAL = "promotional"
 
 
-# Only these curated strings cross the diagnostic/exception boundary. Extend the
-# catalog with reviewed messages, never with upstream text or exception reprs.
+# Only these curated codes cross the diagnostic/exception boundary. Their text lives
+# in the message catalog (``diagnostic.<code>``); extend it with reviewed messages,
+# never with upstream text or exception reprs.
+DIAGNOSTIC_CODES = (
+    "invalid_config",
+    "credential_unavailable",
+    "credential_expired",
+    "credential_mismatch",
+    "unsafe_credential_file",
+    "credential_selection_required",
+    "secure_store_unavailable",
+    "organization_selection_required",
+    "forbidden_request",
+    "auth_required",
+    "permission_denied",
+    "rate_limited",
+    "network_error",
+    "provider_error",
+    "schema_error",
+    "response_too_large",
+    "partial_data",
+    "balance_mismatch",
+    "unconfigured",
+    "upstream_contract_missing",
+)
+# The zh view (exceptions and the CLI); dashboards render ``Diagnostic.text``.
 DIAGNOSTIC_MESSAGES = MappingProxyType(
-    {
-        "invalid_config": "配置无效：请修正后再保存。",
-        "credential_unavailable": "凭据不可用：请重新连接账号。",
-        "credential_expired": "凭据已过期：请在官方应用中重新登录。",
-        "credential_mismatch": "凭据类型不匹配：请选择此服务支持的凭据。",
-        "unsafe_credential_file": "凭据文件不安全：需为本人所有的私有普通文件。",
-        "credential_selection_required": "需要选择凭据：请选择要使用的登录配置。",
-        "secure_store_unavailable": "安全存储不可用：请解锁，或改用仅本次会话保存。",
-        "organization_selection_required": "需要选择组织：请选择可访问的计费组织。",
-        "forbidden_request": "请求不在允许范围。",
-        "auth_required": "需要重新连接：请用支持的凭据重新连接。",
-        "permission_denied": "权限不足：请检查所选组织和账号权限。",
-        "rate_limited": "限流：到重试时间后再刷新。",
-        "network_error": "网络错误：请检查网络后重试。",
-        "provider_error": "服务错误：请稍后重试。",
-        "schema_error": "数据格式错误：响应不符合支持的格式。",
-        "response_too_large": "响应过大。",
-        "partial_data": "部分数据缺失。",
-        "balance_mismatch": "余额明细与总额不一致；差额见总余额详情。",
-        "unconfigured": "未配置：连接账号后开始读取。",
-        "upstream_contract_missing": "上游契约缺失：暂无可用的读取接口。",
-    }
+    {code: template(f"diagnostic.{code}", "zh") for code in DIAGNOSTIC_CODES}
 )
 
 
@@ -206,8 +211,8 @@ def _text(value: Any, *, maximum: int = 256, empty: bool = False) -> str:
     return value
 
 
-def sanitize_text(value: str, *, max_length: int = 256) -> str:
-    """Remove terminal escapes, controls and Rich markup delimiters for display."""
+def sanitize_text(value: str, *, max_length: int = 256, brackets: bool = False) -> str:
+    """Remove terminal escapes, controls and (unless ``brackets``) Rich markup delimiters."""
     _text(value, maximum=1_048_576, empty=True)
     _integer(max_length, minimum=1, maximum=4096)
     value = re.sub(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)", "", value)
@@ -215,7 +220,7 @@ def sanitize_text(value: str, *, max_length: int = 256) -> str:
     return "".join(
         char
         for char in value
-        if not unicodedata.category(char).startswith("C") and char not in "[]"
+        if not unicodedata.category(char).startswith("C") and (brackets or char not in "[]")
     ).strip()[:max_length]
 
 
@@ -553,6 +558,134 @@ class ExactMoney:
         return f"{format_two_decimals(self.amount)} {self.currency}"
 
 
+# Language-neutral text: a catalog key plus structured parameters. Each surface
+# renders it in its own language; data/API JSON never carries localized prose.
+ParamValue = int | str | Money | ExactMoney | datetime
+MAX_SAFE_INTEGER = 2**53 - 1
+MAX_JOIN_PARTS = 16
+MAX_JOIN_DEPTH = 3
+
+
+def _param(kind: str, value: Any) -> ParamValue:
+    if kind == "int":
+        return _integer(value, minimum=0, maximum=MAX_SAFE_INTEGER)
+    if kind == "pad2":
+        return _integer(value, minimum=0, maximum=99)
+    if kind == "text":
+        # Brackets stay (an IPv6 API address); every surface renders text without markup.
+        return sanitize_text(value, max_length=120, brackets=True)
+    if kind == "raw":
+        return sanitize_text(value, max_length=1024)
+    if kind == "money":
+        # The web decodes JSON numbers as doubles: bound minor units like ``int``.
+        if not isinstance(value, Money) or abs(value.minor) > MAX_SAFE_INTEGER:
+            _fail()
+        return value
+    if kind == "cents":
+        if not isinstance(value, ExactMoney):
+            _fail()
+        return value
+    return utc_datetime(value)
+
+
+@dataclass(frozen=True, slots=True)
+class Msg:
+    """A catalog message: ``key`` plus its declared parameters, sorted by name."""
+
+    key: str
+    params: tuple[tuple[str, ParamValue], ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.key, str) or self.key not in CATALOG:
+            raise DomainError("Unknown message key.")
+        schema = CATALOG[self.key].params
+        if type(self.params) is not tuple or not all(
+            type(item) is tuple and len(item) == 2 for item in self.params
+        ):
+            _fail()
+        names = [name for name, _ in self.params]
+        if len(set(names)) != len(names) or set(names) != set(schema):
+            raise DomainError("Message parameters do not match the catalog.")
+        object.__setattr__(
+            self,
+            "params",
+            tuple(sorted((name, _param(schema[name], value)) for name, value in self.params)),
+        )
+
+    def get(self, name: str) -> ParamValue:
+        for key, value in self.params:
+            if key == name:
+                return value
+        raise KeyError(name)
+
+
+@dataclass(frozen=True, slots=True)
+class MsgJoin:
+    """Messages joined by a per-language separator; canonical, bounded nesting."""
+
+    joiner: Joiner
+    parts: tuple[Msg | MsgJoin, ...]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "joiner", _enum(Joiner, self.joiner))
+        if (
+            type(self.parts) is not tuple
+            or not 2 <= len(self.parts) <= MAX_JOIN_PARTS
+            or not all(isinstance(part, (Msg, MsgJoin)) for part in self.parts)
+            or any(isinstance(part, MsgJoin) and part.joiner == self.joiner for part in self.parts)
+            or text_depth(self) > MAX_JOIN_DEPTH
+        ):
+            raise DomainError("Invalid joined message.")
+
+
+MsgText = Msg | MsgJoin
+
+
+def text_depth(text: MsgText) -> int:
+    """Join nesting depth: a message is 0, a join is one more than its deepest part."""
+    if isinstance(text, Msg):
+        return 0
+    return 1 + max(text_depth(part) for part in text.parts)
+
+
+def msg(key: str, /, **params: ParamValue) -> Msg:
+    return Msg(key, tuple(params.items()))
+
+
+def join(joiner: Joiner, *parts: MsgText | None) -> MsgText | None:
+    """Join the present parts; same-joiner children are spliced, 0 -> None, 1 -> itself."""
+    joiner = _enum(Joiner, joiner)
+    flat: list[MsgText] = []
+    for part in parts:
+        if part is None:
+            continue
+        if isinstance(part, MsgJoin) and part.joiner == joiner:
+            flat.extend(part.parts)
+        else:
+            flat.append(part)
+    if not flat:
+        return None
+    if len(flat) == 1:
+        return flat[0]
+    return MsgJoin(joiner, tuple(flat))
+
+
+def safe_money(value: Money) -> bool:
+    """Whether ``value`` fits a message ``money`` parameter (web-safe minor units)."""
+    return abs(value.minor) <= MAX_SAFE_INTEGER
+
+
+def raw(text: str) -> Msg:
+    """Verbatim text (sanitized, at most 1024 characters) in every language."""
+    return msg("raw", text=text)
+
+
+def metric_label_msg(metric_id: str) -> Msg:
+    """The catalog label of a known metric ID, else the ID itself verbatim."""
+    key = f"metric.{metric_id}"
+    return msg(key) if key in CATALOG else raw(metric_id)
+
+
 @dataclass(frozen=True, slots=True)
 class QuotaValue:
     used_percent: Decimal | None = None
@@ -619,7 +752,7 @@ class Grant:
 @dataclass(frozen=True, slots=True)
 class Metric:
     id: str
-    label: str
+    label: Msg
     state: MetricState
     source: SourceRef
     quota: QuotaValue | None = None
@@ -627,7 +760,7 @@ class Metric:
     reset_at: datetime | None = None
     expires_at: datetime | None = None
     shared_pool_id: str | None = None
-    detail: str | None = None
+    detail: MsgText | None = None
     # Reported consumption (a product's pool share, or an aggregate without proven
     # pool semantics); never an allowance or a source for a derived remaining.
     share_percent: Decimal | None = None
@@ -644,7 +777,11 @@ class Metric:
 
     def __post_init__(self) -> None:
         _identifier(self.id)
-        object.__setattr__(self, "label", sanitize_text(self.label, max_length=120))
+        if isinstance(self.label, str):
+            # Convenience for tests and the scheduler; providers pass messages.
+            object.__setattr__(self, "label", raw(sanitize_text(self.label, max_length=120)))
+        if not isinstance(self.label, Msg):
+            _fail()
         object.__setattr__(self, "state", _enum(MetricState, self.state))
         if not isinstance(self.source, SourceRef):
             _fail()
@@ -714,18 +851,26 @@ class Metric:
         object.__setattr__(self, "expires_at", _optional_time(self.expires_at))
         if self.shared_pool_id is not None:
             _identifier(self.shared_pool_id)
-        object.__setattr__(self, "detail", _display(self.detail, 1024))
+        if self.detail is not None and not isinstance(self.detail, (Msg, MsgJoin)):
+            raise DomainError("Metric detail must be a message.")
 
 
 @dataclass(frozen=True, slots=True)
 class Diagnostic:
     code: str
-    message: str = field(init=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.code, str) or self.code not in DIAGNOSTIC_MESSAGES:
             raise DomainError("Unknown safe diagnostic code.")
-        object.__setattr__(self, "message", DIAGNOSTIC_MESSAGES[self.code])
+
+    @property
+    def message(self) -> str:
+        """The zh text, for exceptions and the CLI; dashboards render ``text``."""
+        return DIAGNOSTIC_MESSAGES[self.code]
+
+    @property
+    def text(self) -> Msg:
+        return msg(f"diagnostic.{self.code}")
 
 
 class TransportError(Exception):
@@ -829,11 +974,9 @@ class Snapshot:
                     data[name] = parse_timestamp(data[name])
             if data.get("diagnostic") is not None:
                 diagnostic = _mapping(data["diagnostic"])
-                if set(diagnostic) != {"code", "message"}:
+                if set(diagnostic) != {"code"}:
                     _fail()
                 data["diagnostic"] = Diagnostic(diagnostic["code"])
-                if data["diagnostic"].message != diagnostic["message"]:
-                    _fail()
             return cls(**data)
         except (KeyError, TypeError):
             raise DomainError("Invalid serialized snapshot.") from None
@@ -853,6 +996,10 @@ _SERIALIZABLE = (
 
 
 def _encode(value: Any) -> Any:
+    if isinstance(value, Msg):
+        return {"key": value.key, "params": {name: _encode(item) for name, item in value.params}}
+    if isinstance(value, MsgJoin):
+        return {"join": value.joiner.value, "parts": [_encode(part) for part in value.parts]}
     if isinstance(value, _SERIALIZABLE):
         return {item.name: _encode(getattr(value, item.name)) for item in fields(value)}
     if isinstance(value, Decimal):
@@ -906,10 +1053,51 @@ def _grant_from_dict(value: Any) -> Grant:
     return _construct(Grant, data)
 
 
+def _param_from_dict(kind: str, value: Any) -> ParamValue:
+    if kind == "money":
+        return _construct(Money, value)
+    if kind == "cents":
+        return _construct(ExactMoney, value)
+    if kind == "date":
+        return parse_timestamp(value)
+    return value
+
+
+def _text_from_dict(value: Any, depth: int = 0) -> MsgText:
+    """Decode exactly ``{key, params}`` or ``{join, parts}`` against the catalog."""
+    data = _mapping(value)
+    if set(data) == {"key", "params"}:
+        if not isinstance(data["key"], str) or data["key"] not in CATALOG:
+            raise DomainError("Unknown message key.")
+        schema = CATALOG[data["key"]].params
+        params = _mapping(data["params"])
+        if set(params) != set(schema):
+            _fail()
+        return Msg(
+            data["key"],
+            tuple((name, _param_from_dict(schema[name], item)) for name, item in params.items()),
+        )
+    if set(data) == {"join", "parts"} and depth < MAX_JOIN_DEPTH:
+        parts = _array(data["parts"])
+        if len(parts) > MAX_JOIN_PARTS:
+            _fail()
+        return MsgJoin(
+            _enum(Joiner, data["join"]),
+            tuple(_text_from_dict(part, depth + 1) for part in parts),
+        )
+    raise DomainError("Invalid serialized text.")
+
+
 def _metric_from_dict(value: Any) -> Metric:
     data = _mapping(value)
     try:
         data["source"] = _construct(SourceRef, data["source"])
+        label = _text_from_dict(data["label"])
+        if not isinstance(label, Msg):
+            _fail()
+        data["label"] = label
+        if data.get("detail") is not None:
+            data["detail"] = _text_from_dict(data["detail"])
         for name, cls in (
             ("quota", QuotaValue),
             ("balance", Money),
@@ -927,7 +1115,9 @@ def _metric_from_dict(value: Any) -> Metric:
     return _construct(Metric, data)
 
 
-SCHEMA_VERSION = 1
+# 2: snapshot text became language-neutral messages. ``loads`` still accepts
+# version-1 accounts, whose shape is unchanged; version-1 snapshots carried prose.
+SCHEMA_VERSION = 2
 
 
 def dumps(value: Account | Snapshot) -> str:
@@ -964,9 +1154,12 @@ def loads(value: str) -> Account | Snapshot:
     data = _mapping(data)
     if set(data) != {"schema_version", "type", "value"}:
         _fail()
-    _integer(data["schema_version"], minimum=SCHEMA_VERSION, maximum=SCHEMA_VERSION)
+    version = _integer(data["schema_version"], minimum=1, maximum=SCHEMA_VERSION)
     if data["type"] == "Account":
+        # Version 2 changed only snapshot text; an Account's shape is unchanged.
         return Account.from_dict(data["value"])
     if data["type"] == "Snapshot":
+        if version != SCHEMA_VERSION:
+            raise DomainError("Unsupported snapshot schema version.")
         return Snapshot.from_dict(data["value"])
     raise DomainError("Unknown serialized value type.")

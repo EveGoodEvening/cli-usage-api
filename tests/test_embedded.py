@@ -17,6 +17,7 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -36,6 +37,7 @@ from cli_usage_api.domain import (
     SourceKind,
     SourceRef,
 )
+from cli_usage_api.i18n import render
 from cli_usage_api.storage import ApiTokenStore
 
 FIRST = "11111111-1111-4111-8111-111111111111"
@@ -246,10 +248,55 @@ async def test_api_server_failure_is_a_notification_not_a_crash(capfd):
         assert "API" in toasts
         await pilot.pause(1.1)
         assert "API 127.0.0.1:1 已停止" in str(app.banner.content)
+        assert "意外停止" in toasts
         assert app.is_running
         await pilot.press("q")
     captured = capfd.readouterr()
     assert captured.err == "" and "uvicorn" not in captured.out.casefold()
+
+
+def test_embedded_api_note_is_a_message_rendered_per_language():
+    sock = socket.socket()
+    try:
+        server = api.EmbeddedServer(SimpleNamespace(auth_mode="none"), sock, address="[::1]:8787")
+        assert server.note is None
+        server._task = object()
+        assert render(server.note, "zh") == "API [::1]:8787 无认证（本机演示）"
+        assert render(server.note, "en") == "API [::1]:8787 no auth (local demo)"
+        server.api = SimpleNamespace(auth_mode="token")
+        assert render(server.note, "zh") == "API [::1]:8787 令牌认证"
+        assert render(server.note, "en") == "API [::1]:8787 token auth"
+        server.failed = True
+        assert render(server.note, "zh") == "API [::1]:8787 已停止"
+        assert render(server.note, "en") == "API [::1]:8787 stopped"
+    finally:
+        sock.close()
+
+
+async def test_api_crash_toast_uses_the_host_language():
+    sock = socket.socket()
+    sock.close()
+    # No server was started, so serving fails at once like a crashed listener.
+    server = api.EmbeddedServer(SimpleNamespace(auth_mode="token"), sock, address="127.0.0.1:1")
+    notes = []
+
+    class Host:
+        language = "en"
+
+        def notify(self, message, **kwargs):
+            notes.append((message, kwargs["title"]))
+
+    await server._run(Host())
+    assert notes == [
+        (
+            (
+                "The API service stopped unexpectedly; the dashboard keeps running. "
+                "Restart usage --api to recover."
+            ),
+            "API",
+        )
+    ]
+    assert server.failed
 
 
 def _jwt(exp: int) -> str:

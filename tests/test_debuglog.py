@@ -356,6 +356,9 @@ async def test_scheduler_snapshot_summarizes_every_metric(tmp_path):
     assert str(five_hour["quota"]["used_percent"]).startswith("43.5")
     assert five_hour["reset_at"] == datetime(2026, 10, 28, 18, tzinfo=UTC).isoformat()
     assert any(metric["state"] == "unknown" for metric in metrics.values())
+    # Text is logged as language-neutral data, like the API.
+    assert five_hour["label"] == {"key": "metric.claude.subscription.five_hour", "params": {}}
+    assert all(metric["detail"] is None or "key" in metric["detail"] for metric in metrics.values())
     assert SECRET not in log.read_text()
 
 

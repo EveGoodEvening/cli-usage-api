@@ -1,24 +1,27 @@
-"""Dependency-injected Chinese terminal dashboard; demo stays completely offline."""
+"""Dependency-injected zh/en terminal dashboard; demo stays completely offline."""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import inspect
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterable
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import cache, lru_cache
 
 from rich.cells import cell_len
 from rich.errors import StyleSyntaxError
 from rich.style import Style
 from rich.text import Text
 from textual import on
-from textual.app import App, ComposeResult
+from textual.app import App, ComposeResult, SystemCommand
 from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.geometry import Region
 from textual.message import Message
+from textual.reactive import reactive
 from textual.screen import Screen
 from textual.widgets import Footer, Label, OptionList, Select, Static
 from textual.widgets.option_list import Option
@@ -37,27 +40,16 @@ from cli_usage_api.domain import (
     group_thousands,
     sanitize_text,
 )
-from cli_usage_api.providers.grok import MISSING_DETAIL as GROK_MISSING
+from cli_usage_api.i18n import LANGUAGES, Lang, label_text, render, t, without_key
+from cli_usage_api.i18n.catalog import template
+from cli_usage_api.i18n.tui import TUI, TuiText
+from cli_usage_api.providers.grok import MISSING_KEY as GROK_MISSING_KEY
 from cli_usage_api.scheduler import freshness
-from cli_usage_api.storage import ConfigError, SettingsStore
+from cli_usage_api.storage import ConfigError, SettingsStore, UiPreferences
 
+# zh views of the shared catalog, kept for callers that predate i18n.
 METRIC_LABELS = {
-    "claude.subscription.five_hour": "Claude 5h 用量",
-    "claude.subscription.weekly": "Claude 每周用量",
-    "claude.subscription.fable_weekly": "Claude Fable 每周用量",
-    "claude.platform.purchased_balance": "Claude Platform 购买余额",
-    "claude.platform.promotional_balance": "Claude Platform 赠送余额",
-    "claude.platform.total_balance": "Claude Platform 总余额",
-    "codex.subscription.weekly": "Codex weekly (7d)",
-    "codex.subscription.five_hour": "Codex 5h",
-    "codex.subscription.credits": "Codex credits 余额",
-    "claude.subscription.credit_balance": "Claude credits 余额",
-    "openai.platform.available_balance": "OpenAI 可用余额",
-    "openai.platform.paid_available_balance": "OpenAI 付费余额",
-    "claude.subscription.extra_usage": "Claude 额外用量",
-    "grok.subscription.shared_pool": "Grok 共享池",
-    "grok.product.build": "GrokBuild",
-    "grok.product.chat": "GrokChat",
+    metric_id.value: template(f"metric.{metric_id.value}", "zh") for metric_id in MetricId
 }
 
 # Metrics a provider parses and publishes (snapshots, debug log, API JSON) that the
@@ -72,11 +64,17 @@ def displayed_metrics(snapshot: Snapshot) -> tuple[Metric, ...]:
     return tuple(m for m in snapshot.metrics if m.id not in PARSE_ONLY_METRIC_IDS)
 
 
-# Shown whenever cents rounding changed an exact server amount (data stays exact).
-ROUNDED_NOTE = "已舍入到分"
+@lru_cache(maxsize=8192)
+def _text(key: str, lang: Lang, params: tuple[tuple[str, int | str], ...] = ()) -> str:
+    """Cached catalog rendering for the int/text parameters clocks re-render every tick."""
+    return t(key, lang, **dict(params))
 
 
-def credit_text(metric: Metric) -> str | None:
+# The catalog label of a known metric ID in one language, else None.
+known_label = lru_cache(maxsize=256)(label_text)
+
+
+def credit_text(metric: Metric, lang: Lang = "zh") -> str | None:
     """Non-currency credits rounded half-even to two decimals, or a positive unlimited report.
 
     Display only: snapshots and API JSON keep the exact value.
@@ -85,7 +83,7 @@ def credit_text(metric: Metric) -> str | None:
         # Plain fixed-point, always two decimals, never currency.
         return f"{format_two_decimals(metric.credits)} credits"
     if metric.unlimited and metric.spent is None:
-        return "不限量 / Unlimited"
+        return _text("value.unlimited", lang)
     return None
 
 
@@ -96,27 +94,17 @@ def exact_balance_text(metric: Metric) -> tuple[str, bool] | None:
     return metric.exact_balance.format_cents(), metric.exact_balance.rounded_to_cents()[1]
 
 
-def metric_label(metric_id: str, metric: Metric | None) -> str:
+def metric_label(metric_id: str, metric: Metric | None, lang: Lang = "zh") -> str:
     # An aggregate without proven pool semantics is not labelled a shared pool.
     if metric_id == MetricId.GROK_SHARED_POOL and metric and metric.share_percent is not None:
-        return "Grok 汇总"
-    return METRIC_LABELS.get(metric_id) or sanitize_text(
-        metric.label if metric else metric_id, max_length=120
+        return _text("metric_alt.grok_aggregate", lang)
+    return known_label(metric_id, lang) or sanitize_text(
+        render(metric.label, lang) if metric else metric_id, max_length=120
     )
 
 
-STATE_LABELS = {
-    "ok": "正常",
-    "partial": "部分数据",
-    "unconfigured": "未配置",
-    "auth_required": "需要重新连接",
-    "permission_denied": "权限不足",
-    "rate_limited": "限流",
-    "network_error": "网络错误",
-    "provider_error": "服务错误",
-    "schema_error": "数据格式错误",
-    "upstream_contract_missing": "阻塞：上游契约缺失",
-}
+def state_label(code: str, lang: Lang = "zh") -> str:
+    return _text(f"state.{code}", lang)
 
 
 def local_time(value: datetime | None) -> str:
@@ -133,33 +121,36 @@ def utc_time(value: datetime | None) -> str:
     return "—" if value is None else value.astimezone(UTC).isoformat()
 
 
-def countdown(value: datetime, now: datetime) -> str:
+def countdown(value: datetime, now: datetime, lang: Lang = "zh") -> str:
     seconds = max(0, int((value - now).total_seconds()))
     if not seconds:
-        return "等待刷新 / awaiting refresh"
+        return TUI[lang].awaiting_refresh
     days, seconds = divmod(seconds, 86400)
     hours, seconds = divmod(seconds, 3600)
     minutes, seconds = divmod(seconds, 60)
-    return f"{days}天 {hours:02}:{minutes:02}:{seconds:02}"
+    return TUI[lang].countdown.format(days=days, hh=hours, mm=minutes, ss=seconds)
 
 
-def metric_value(metric: Metric) -> str:
+def metric_value(metric: Metric, lang: Lang = "zh") -> str:
+    text = TUI[lang]
     if metric.state != MetricState.READY:
         return {
-            MetricState.UNKNOWN: "— 未知 / no data",
-            MetricState.BLOCKED: "— 阻塞 / blocked",
-            MetricState.NOT_APPLICABLE: "— 不适用 / not applicable",
+            MetricState.UNKNOWN: text.value_unknown,
+            MetricState.BLOCKED: text.value_blocked,
+            MetricState.NOT_APPLICABLE: text.value_not_applicable,
         }[metric.state]
     if metric.balance is not None:
         return metric.balance.format()
     if (exact := exact_balance_text(metric)) is not None:
         return exact[0]
-    if (credits := credit_text(metric)) is not None:
+    if (credits := credit_text(metric, lang)) is not None:
         return credits
     if metric.share_percent is not None:
         # A pool share has no remaining of its own.
         filled = int(min(Decimal(100), metric.share_percent) / 10)
-        return f"已用 {metric.share_percent}% [" + "#" * filled + "-" * (10 - filled) + "]"
+        return text.value_share.format(
+            pct=metric.share_percent, bar="#" * filled + "-" * (10 - filled)
+        )
     if metric.quota is not None:
         quota = metric.quota
         parts = []
@@ -167,7 +158,12 @@ def metric_value(metric: Metric) -> str:
             used = quota.used_percent
             filled = int(min(Decimal(100), used) / 10)
             parts.append(
-                f"已用 {used}% 剩余 {quota.remaining_percent if quota.remaining_percent is not None else '—'}%"
+                text.value_quota.format(
+                    used=used,
+                    remaining=quota.remaining_percent
+                    if quota.remaining_percent is not None
+                    else "—",
+                )
             )
             parts.append("[" + "#" * filled + "-" * (10 - filled) + "]")
         if any(
@@ -175,16 +171,44 @@ def metric_value(metric: Metric) -> str:
             for value in (quota.used_count, quota.limit_count, quota.remaining_count)
         ):
             parts.append(
-                f"已用 {quota.used_count if quota.used_count is not None else '—'} / 上限 {quota.limit_count if quota.limit_count is not None else '—'} / 剩余 {quota.remaining_count if quota.remaining_count is not None else '—'}"
+                text.value_counts.format(
+                    **{
+                        name: "—" if value is None else value
+                        for name, value in (
+                            ("used", quota.used_count),
+                            ("limit", quota.limit_count),
+                            ("left", quota.remaining_count),
+                        )
+                    }
+                )
             )
-        return " ".join(parts) or "— 未知 / no data"
-    return "— 未知 / no data"
+        return " ".join(parts) or text.value_unknown
+    return text.value_unknown
 
 
-WEEKDAYS = "一二三四五六日"
-# Widest ordinary clock-driven strings ("23小时59分前", "等待刷新 / awaiting refresh").
-AGE_RESERVE = cell_len("23小时59分前")
-RETRY_RESERVE = cell_len("等待刷新 / awaiting refresh")
+WEEKDAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+@cache
+def reserve(kind: str, lang: Lang) -> int:
+    """Widest ordinary clock-driven text per language: an hour-scale age or the retry wait."""
+    if kind == "age":
+        return cell_len(
+            _text(
+                "time.ago", lang, (("span", _text("time.span.h_m", lang, (("h", 23), ("m", 59)))),)
+            )
+        )
+    if kind == "age_min":
+        # The narrowest age: "just now" or a one-minute age.
+        return min(
+            cell_len(_text("time.just_now", lang)),
+            cell_len(_text("time.ago", lang, (("span", _text("time.span.m", lang, (("m", 1),))),))),
+        )
+    if kind == "retry":
+        return cell_len(TUI[lang].awaiting_refresh)
+    raise ValueError(kind)
+
+
 FALLBACK_COLORS = {
     "success": "green",
     "warning": "yellow",
@@ -197,35 +221,57 @@ STATE_CHIPS = {"ok": ("●", "success"), "partial": ("◑", "warning")} | {
 }
 
 
-def _span(seconds: int, *, precise: bool = False, coarse: bool = False) -> str:
+def _span(seconds: int, *, precise: bool = False, coarse: bool = False, lang: Lang = "zh") -> str:
     days, seconds = divmod(seconds, 86400)
     hours, seconds = divmod(seconds, 3600)
     minutes, seconds = divmod(seconds, 60)
     if days:
-        return f"{days}天{hours}小时" if hours and not coarse else f"{days}天"
+        if hours and not coarse:
+            return _text("time.span.d_h", lang, (("d", days), ("h", hours)))
+        return _text("time.span.d", lang, (("d", days),))
     if hours:
-        return f"{hours}小时{minutes}分" if minutes and not coarse else f"{hours}小时"
+        if minutes and not coarse:
+            return _text("time.span.h_m", lang, (("h", hours), ("m", minutes)))
+        return _text("time.span.h", lang, (("h", hours),))
     if minutes:
-        return f"{minutes}分{seconds:02}秒" if precise and seconds else f"{minutes}分钟"
-    return f"{seconds}秒"
+        if precise and seconds:
+            return _text("time.span.m_s", lang, (("m", minutes), ("s", seconds)))
+        return _text("time.span.m", lang, (("m", minutes),))
+    return _text("time.span.s", lang, (("s", seconds),))
 
 
 def relative_reset(
-    value: datetime, now: datetime, *, precise: bool = False, coarse: bool = False
+    value: datetime,
+    now: datetime,
+    *,
+    precise: bool = False,
+    coarse: bool = False,
+    lang: Lang = "zh",
 ) -> str:
     """Relative countdown on the app clock; zero waits for refresh, never resets."""
     seconds = max(0, int((value - now).total_seconds()))
     if not seconds:
-        return "等待刷新 / awaiting refresh"
-    return _span(seconds, precise=precise, coarse=coarse) + "后"
+        return TUI[lang].awaiting_refresh
+    span = _span(seconds, precise=precise, coarse=coarse, lang=lang)
+    return _text("time.in", lang, (("span", span),))
 
 
-def age(value: datetime, now: datetime) -> str:
+def age(value: datetime, now: datetime, lang: Lang = "zh") -> str:
     seconds = max(0, int((now - value).total_seconds()))
-    return "刚刚" if seconds < 60 else _span(seconds) + "前"
+    if seconds < 60:
+        return _text("time.just_now", lang)
+    return _text("time.ago", lang, (("span", _span(seconds, lang=lang)),))
 
 
-def short_local_time(value: datetime, now: datetime, fmt: str = "%H:%M") -> str:
+def short_local_time(
+    value: datetime,
+    now: datetime,
+    fmt: str = "%H:%M",
+    *,
+    lang: Lang = "zh",
+    bare_today: bool = False,
+) -> str:
+    """Compact local time; ``bare_today`` drops the "today" word for header clocks."""
     try:
         local, current = value.astimezone(), now.astimezone()
     except OverflowError:
@@ -233,10 +279,14 @@ def short_local_time(value: datetime, now: datetime, fmt: str = "%H:%M") -> str:
         return value.astimezone(UTC).strftime("%Y-%m-%d " + fmt) + " UTC"
     days = (local.date() - current.date()).days
     clock = local.strftime(fmt)
+    if days == 0 and bare_today:
+        return clock
     if days in (-1, 0, 1):
-        return ("昨天 ", "今天 ", "明天 ")[days + 1] + clock
+        key = ("time.yesterday", "time.today", "time.tomorrow")[days + 1]
+        return _text(key, lang, (("clock", clock),))
     if 1 < days < 7:
-        return f"周{WEEKDAYS[local.weekday()]} {clock}"
+        key = f"time.weekday.{WEEKDAY_KEYS[local.weekday()]}"
+        return _text(key, lang, (("clock", clock),))
     return local.strftime("%m-%d " if local.year == current.year else "%Y-%m-%d ") + clock
 
 
@@ -246,8 +296,8 @@ def severity(used: Decimal) -> str:
     return "error" if used >= 90 else "warning" if used >= 70 else "success"
 
 
-def overage(used: Decimal) -> str:
-    return f"超额 +{used - Decimal(100)}%"
+def overage(used: Decimal, lang: Lang = "zh") -> str:
+    return TUI[lang].overage.format(pct=used - Decimal(100))
 
 
 def bar(used: Decimal, width: int, *, style: str, dim: bool = False) -> Text:
@@ -350,19 +400,61 @@ class MetricList(OptionList):
         super().scroll_to_highlight(top)
 
 
-class InformationScreen(Screen[None]):
-    BINDINGS = (("escape", "back", "返回"), ("?", "back", "返回"))
+def relabel_bindings(node, descriptions: dict[str, str]) -> None:
+    """Replace binding descriptions by action on one node's own bindings map.
 
-    def __init__(self, title: str, content: str) -> None:
+    ``BindingsMap.copy()`` is shallow: the per-key lists are shared with the
+    class-level merged map, so each list is replaced, never mutated in place.
+    Keys, priorities and every other binding field stay as declared.
+    """
+    bindings = node._bindings.key_to_bindings
+    for key, old in tuple(bindings.items()):
+        bindings[key] = [
+            dataclasses.replace(binding, description=descriptions[binding.action])
+            if binding.action in descriptions
+            else binding
+            for binding in old
+        ]
+    node.refresh_bindings()
+
+
+Localized = str | Callable[[Lang], str]
+
+
+class InformationScreen(Screen[None]):
+    """Read-only text; callable title/content re-render when the language changes."""
+
+    BINDINGS = (("escape", "back", TUI["zh"].bind_back), ("?", "back", TUI["zh"].bind_back))
+
+    def __init__(self, title: Localized, content: Localized, lang: Lang = "zh") -> None:
         super().__init__()
-        self.heading = title
-        self.content = content
+        self._title_source = title
+        self._content_source = content
+        self.lang = lang
+        self.heading = self._resolve(title)
+        self.content = self._resolve(content)
+        self._heading_label = Label(self.heading, markup=False)
+        self._body = Static(self.content, markup=False)
+        self._footer = Static(TUI[lang].info_footer, markup=False)
+        relabel_bindings(self, {"back": TUI[lang].bind_back})
+
+    def _resolve(self, source: Localized) -> str:
+        return source if isinstance(source, str) else source(self.lang)
 
     def compose(self) -> ComposeResult:
-        yield Label(self.heading, markup=False)
+        yield self._heading_label
         with VerticalScroll():
-            yield Static(self.content, markup=False)
-        yield Static("Esc 返回 · ↑↓ / PgUp PgDn 滚动", markup=False)
+            yield self._body
+        yield self._footer
+
+    def relocalize(self, lang: Lang) -> None:
+        self.lang = lang
+        self.heading = self._resolve(self._title_source)
+        self.content = self._resolve(self._content_source)
+        self._heading_label.update(self.heading)
+        self._body.update(self.content)
+        self._footer.update(TUI[lang].info_footer)
+        relabel_bindings(self, {"back": TUI[lang].bind_back})
 
     def action_back(self) -> None:
         self.dismiss(None)
@@ -388,13 +480,17 @@ class UsageApp(App[None]):
 
     CSS_PATH = "app.tcss"
     BINDINGS = (
-        Binding("q", "quit", "退出"),
-        Binding("ctrl+c", "quit", "退出", priority=True),
-        Binding("r", "refresh", "刷新"),
-        Binding("a", "accounts", "账号"),
-        Binding("escape", "clear_selection", "取消选择"),
-        Binding("?", "help", "帮助"),
+        # Declared in zh; ``_relabel_bindings`` swaps descriptions per language.
+        # ``q`` stays nonpriority so focused text entry can contain it.
+        Binding("q", "quit", TUI["zh"].bind_quit),
+        Binding("ctrl+c", "quit", TUI["zh"].bind_quit, priority=True),
+        Binding("r", "refresh", TUI["zh"].bind_refresh),
+        Binding("a", "accounts", TUI["zh"].bind_accounts),
+        Binding("escape", "clear_selection", TUI["zh"].bind_clear_selection),
+        Binding("?", "help", TUI["zh"].bind_help),
     )
+
+    language: reactive[str] = reactive("zh")
 
     def __init__(
         self,
@@ -418,20 +514,28 @@ class UsageApp(App[None]):
         super().__init__()
         self.theme = "nord"
         self._settings_store = settings_store
-        self._theme_notice = ""
+        # TuiText (title field, message field) pairs, rendered on mount in the restored language.
+        self._pending_notices: list[tuple[str, str]] = []
+        lang: Lang = "zh"
         if settings_store is not None:
             try:
-                saved_theme = settings_store.load_theme()
+                preferences = settings_store.load_preferences()
             except ConfigError:
-                self._theme_notice = (
-                    "无法读取主题设置，已使用 nord；请检查 settings.json 的格式和权限。"
-                )
-            else:
-                if saved_theme is not None:
-                    if saved_theme in self.available_themes:
-                        self.theme = saved_theme
-                    else:
-                        self._theme_notice = "已保存的主题不可用，已使用 nord；可重新选择主题。"
+                preferences = UiPreferences()
+                self._pending_notices.append(("theme_title", "theme_unreadable"))
+            if preferences.theme is not None:
+                if preferences.theme in self.available_themes:
+                    self.theme = preferences.theme
+                else:
+                    self._pending_notices.append(("theme_title", "theme_unavailable"))
+            if preferences.language is not None:
+                if preferences.language in LANGUAGES:
+                    lang = preferences.language  # type: ignore[assignment]
+                else:
+                    self._pending_notices.append(("language_title", "language_unavailable"))
+        # Restored before mount; the persistence watcher registers afterwards (init=False).
+        self.set_reactive(UsageApp.language, lang)
+        self._relabel_bindings()
         self.mode = mode
         self.accounts = tuple(accounts)
         self.scheduler_factory = scheduler_factory
@@ -443,6 +547,7 @@ class UsageApp(App[None]):
         self._row_option: list[int] = []
         self._usage_closed = False
         self._refreshing = False
+        # A TuiText field name, rendered in the current language.
         self._notice = ""
         self._observers: list = []
         self.account_lock = asyncio.Lock()
@@ -477,8 +582,76 @@ class UsageApp(App[None]):
             with contextlib.suppress(Exception):
                 getattr(observer, method)(value)
 
+    @property
+    def text(self) -> TuiText:
+        return TUI[self.lang]
+
+    @property
+    def lang(self) -> Lang:
+        return self.language if self.language in LANGUAGES else "zh"  # type: ignore[return-value]
+
+    def _validate_language(self, value: str) -> str:
+        return value if value in LANGUAGES else "zh"
+
+    def _relabel_bindings(self) -> None:
+        text = self.text
+        relabel_bindings(
+            self,
+            {
+                "quit": text.bind_quit,
+                "refresh": text.bind_refresh,
+                "accounts": text.bind_accounts,
+                "clear_selection": text.bind_clear_selection,
+                "help": text.bind_help,
+            },
+        )
+
+    def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
+        yield from super().get_system_commands(screen)
+        text = self.text
+        yield SystemCommand(
+            text.palette_zh_title, text.palette_zh_help, lambda: setattr(self, "language", "zh")
+        )
+        yield SystemCommand(
+            text.palette_en_title, text.palette_en_help, lambda: setattr(self, "language", "en")
+        )
+
+    def _on_language(self, language: str) -> None:
+        """Re-render everything already shown, then persist the choice."""
+        self._relocalize()
+        if self._settings_store is None:
+            return
+        try:
+            self._settings_store.save_language(language)
+        except ConfigError:
+            # The switch stays applied for this session either way.
+            self.notify(
+                self.text.language_unsaved,
+                title=self.text.language_title,
+                severity="warning",
+                timeout=10,
+            )
+
+    def _relocalize(self) -> None:
+        self._relabel_bindings()
+        value = self.selector.value
+        # The "all" value is the filter identity; only its label is localized.
+        with self.selector.prevent(Select.Changed):
+            self.selector.set_options(self._account_options())
+            self.selector.value = value
+            # Re-label the current choice even when the value did not change.
+            self.selector.mutate_reactive(Select.value)
+        if self.listing.is_mounted:
+            # Rebuild every prompt from the stored snapshots; selection is by option id.
+            self._rebuild()
+        else:
+            self._render_header()
+        for screen in self.screen_stack:
+            if isinstance(screen, InformationScreen):
+                screen.relocalize(self.lang)
+
     def _account_options(self):
-        return [("全部账号", "all")] + [
+        return [(self.text.filter_all, "all")] + [
             (sanitize_text(account.label, max_length=80), account.id) for account in self.accounts
         ]
 
@@ -501,15 +674,24 @@ class UsageApp(App[None]):
                 await service.start(self)
             except Exception:  # noqa: BLE001 - Curated notice; never echo exception text.
                 self.notify(
-                    "后台服务启动失败；仪表盘继续运行。", title="服务", severity="error", timeout=15
+                    self.text.service_failed,
+                    title=self.text.service_title,
+                    severity="error",
+                    timeout=15,
                 )
             else:
                 self._services_started.append(service)
         self.set_interval(1, self._tick)
         self.listing.focus()
         self.watch(self, "theme", self._save_theme, init=False)
-        if self._theme_notice:
-            self.notify(self._theme_notice, title="主题设置", severity="warning", timeout=10)
+        self.watch(self, "language", self._on_language, init=False)
+        for title, message in self._pending_notices:
+            self.notify(
+                getattr(self.text, message),
+                title=getattr(self.text, title),
+                severity="warning",
+                timeout=10,
+            )
 
     def _save_theme(self, theme: str) -> None:
         if self._settings_store is None:
@@ -518,8 +700,8 @@ class UsageApp(App[None]):
             self._settings_store.save_theme(theme)
         except ConfigError:
             self.notify(
-                "本次主题已应用，但无法确认保存；请检查 settings.json 的格式和权限。",
-                title="主题设置",
+                self.text.theme_unsaved,
+                title=self.text.theme_title,
                 severity="warning",
                 timeout=10,
             )
@@ -557,24 +739,23 @@ class UsageApp(App[None]):
 
     def _render_header(self) -> None:
         demo = self.mode == "demo"
+        lang, text = self.lang, self.text
         compact = self.size.width < 80 or self.size.height < 24
         if self.screen_stack:
             self.screen_stack[0].set_class(compact, "compact")
-        banner = (
-            "DEMO 离线合成演示 — 不代表真实账号或已验证的 Codex 实时额度"
-            if demo
-            else "LIVE 实时用量"
-        )
+        banner = text.banner_demo if demo else text.banner_live
         # Service notes (e.g. "API 127.0.0.1:8787") follow the mode banner.
-        notes = [note for service in self.services if (note := getattr(service, "note", None))]
+        notes = [
+            note if isinstance(note, str) else render(note, lang)
+            for service in self.services
+            if (note := getattr(service, "note", None))
+        ]
         self.banner.update(" · ".join([banner, *notes]))
         self.hint.update(
-            "窗口较小：↑↓ 滚动，Enter 详情；建议放大终端"
-            if self.size.width < 80 or self.size.height < 24
-            else "Tab 切换 · ↑↓ 选择/滚动 · Enter 详情 · ? 帮助"
+            text.hint_compact if self.size.width < 80 or self.size.height < 24 else text.hint_full
         )
         if not self.accounts:
-            message = "暂无账号 / No accounts — 按 a 打开账号管理并添加连接。"
+            message = text.no_accounts
         else:
             visible = [
                 account
@@ -596,9 +777,13 @@ class UsageApp(App[None]):
                 for _, snapshot in observed
                 if snapshot.retry_at is not None and snapshot.retry_at > self.now()
             ]
-            message = f"fresh {len(observed) - stale} · STALE {stale} · pending {len(visible) - len(observed)}"
+            message = text.status_counts.format(
+                fresh=len(observed) - stale, stale=stale, pending=len(visible) - len(observed)
+            )
             if retries:
-                message += f" · retry {countdown(min(retries), self.now())}"
+                message += text.status_retry.format(
+                    countdown=countdown(min(retries), self.now(), lang)
+                )
             upcoming = [
                 (metric.reset_at, account, metric)
                 for account, snapshot in observed
@@ -609,10 +794,14 @@ class UsageApp(App[None]):
             ]
             if upcoming and not compact:
                 reset_at, account, metric = min(upcoming, key=lambda item: item[0])
-                soonest = f" · 最近重置 {self._label(account, metric.id)} {relative_reset(reset_at, self.now())}"
+                soonest = text.status_soonest.format(
+                    label=self._label(account, metric.id),
+                    when=relative_reset(reset_at, self.now(), lang=lang),
+                )
                 if cell_len(message + soonest) <= self.size.width - 2:
                     message += soonest
-        self.status_line.update(message + ("\n" + self._notice if self._notice else ""))
+        notice = getattr(text, self._notice) if self._notice else ""
+        self.status_line.update(message + ("\n" + notice if notice else ""))
 
     def _visible_rows(self) -> list[tuple[Account, str]]:
         rows = []
@@ -690,47 +879,58 @@ class UsageApp(App[None]):
             else None
         )
 
-    def _row_text(self, account: Account, metric_id: str) -> str:
+    def _row_text(self, account: Account, metric_id: str, lang: Lang | None = None) -> str:
+        lang = self.lang if lang is None else lang
+        text = TUI[lang]
         snapshot = self.snapshots.get(account.id)
         metric = self._metric(account, metric_id)
-        label = metric_label(metric_id, metric)
+        label = metric_label(metric_id, metric, lang)
         heading = f"{sanitize_text(account.label, max_length=80)} · {label}"
         if not account.enabled:
-            return heading + "\n  — 已禁用 / disabled"
+            return heading + text.row_disabled
         if snapshot is None:
-            return heading + "\n  — 暂无数据 / no data · 等待首次观察 / pending"
+            return heading + text.row_pending
         state = freshness(
             snapshot, self.now(), account.effective_poll_interval_seconds, metric=metric
         )
-        flags = (" LAST KNOWN 上次已知" if state.last_known else "") + (
-            " STALE 过期" if state.stale else ""
+        flags = (text.flag_last_known if state.last_known else "") + (
+            text.flag_stale if state.stale else ""
         )
-        value = metric_value(metric) if metric else "— 未知 / no data"
+        value = metric_value(metric, lang) if metric else text.value_unknown
         lines = [
             heading,
             f"  {value}",
-            f"  {STATE_LABELS[snapshot.fetch_state]} ({snapshot.fetch_state}){flags}",
+            f"  {state_label(snapshot.fetch_state, lang)} ({snapshot.fetch_state}){flags}",
         ]
         exact = exact_balance_text(metric) if metric and metric.state == MetricState.READY else None
         if exact is not None and exact[1]:
-            lines.append("  " + ROUNDED_NOTE)
+            lines.append("  " + _text("value.rounded", lang))
         if metric and metric.detail:
-            lines.append("  " + sanitize_text(metric.detail, max_length=1024))
+            lines.append("  " + sanitize_text(render(metric.detail, lang), max_length=1024))
         if metric and metric.reset_at:
             lines.append(
-                f"  重置 {local_time(metric.reset_at)} · {countdown(metric.reset_at, self.now())}"
+                text.row_reset.format(
+                    time=local_time(metric.reset_at),
+                    countdown=countdown(metric.reset_at, self.now(), lang),
+                )
             )
         if metric and metric.expires_at:
-            lines.append(f"  到期 {local_time(metric.expires_at)}")
+            lines.append(text.row_expiry.format(time=local_time(metric.expires_at)))
         lines.append(
-            f"  成功 / fresh {local_time(snapshot.fetched_at)} · 尝试 / attempt {local_time(snapshot.attempted_at)}"
+            text.row_observed.format(
+                fetched=local_time(snapshot.fetched_at),
+                attempted=local_time(snapshot.attempted_at),
+            )
         )
         if snapshot.retry_at:
             lines.append(
-                f"  重试 / retry {local_time(snapshot.retry_at)} · {countdown(snapshot.retry_at, self.now())}"
+                text.row_retry.format(
+                    time=local_time(snapshot.retry_at),
+                    countdown=countdown(snapshot.retry_at, self.now(), lang),
+                )
             )
         if snapshot.diagnostic:
-            lines.append("  " + snapshot.diagnostic.message)
+            lines.append("  " + render(snapshot.diagnostic.text, lang))
         return "\n".join(lines)
 
     def _render_rows(self) -> None:
@@ -770,7 +970,7 @@ class UsageApp(App[None]):
         return self._palette[1][name]
 
     def _label(self, account: Account, metric_id: str) -> str:
-        return metric_label(metric_id, self._metric(account, metric_id))
+        return metric_label(metric_id, self._metric(account, metric_id), self.lang)
 
     def _wrapped(self, text: str, width: int, indent: str, style: str) -> Text:
         result = Text()
@@ -786,7 +986,16 @@ class UsageApp(App[None]):
         snapshot = self.snapshots.get(account.id)
         now = self.now()
         chips = self._chips(account, tier, now)
-        times, later, reserves = self._clocks(account, now)
+        times, later, reserves, split = self._clocks(account, now)
+        clocks = [(times, reserves[0], True)]
+        if reserves[2] + 2 > width:
+            # Too wide for any line even at its narrowest age (e.g. English in a
+            # narrow terminal): the attempt clock moves to its own line instead of
+            # being ellipsized. Ticks never change this choice.
+            fetched, attempted = times.divide([split])
+            attempted = attempted[len(" · ") :] if attempted.plain.startswith(" · ") else attempted
+            slack = reserves[0] - times.cell_len
+            clocks = [(fetched, fetched.cell_len + slack, True), (attempted, 0, True)]
         lines: list[Text] = []
         hoisted: str | None = None
         if account.enabled and snapshot is not None:
@@ -794,12 +1003,17 @@ class UsageApp(App[None]):
             if snapshot.diagnostic:
                 lines.append(
                     Text(
-                        "⚠ " + sanitize_text(snapshot.diagnostic.message, max_length=256),
+                        "⚠ "
+                        + sanitize_text(
+                            render(snapshot.diagnostic.text, self.lang), max_length=256
+                        ),
                         style=self._color("error" if code not in STATE_CHIPS else "warning"),
                     )
                 )
             if self._hoisted(account):
-                hoisted = sanitize_text(displayed_metrics(snapshot)[0].detail, max_length=1024)
+                hoisted = sanitize_text(
+                    render(displayed_metrics(snapshot)[0].detail, self.lang), max_length=1024
+                )
         name = Text(label, style="bold")
         # One chip column across accounts: pad to the longest visible label,
         # capped so every account's chips still fit beside the padded label.
@@ -813,7 +1027,7 @@ class UsageApp(App[None]):
         column = self._clock_column(tier, width, now)
         for segment, reserve, anchored in [
             *((s, 0, False) for s in segments),
-            (times, reserves[0], True),
+            *clocks,
             (later, reserves[1], True),
         ]:
             if not segment.plain:
@@ -845,34 +1059,43 @@ class UsageApp(App[None]):
             result.append_text(self._wrapped("ⓘ " + hoisted, width, "  ", "dim"))
         return result
 
-    def _clocks(self, account: Account, now: datetime) -> tuple[Text, Text, list[int]]:
-        """Header success/attempt and retry text, each with its widest clock-driven form."""
+    def _clocks(self, account: Account, now: datetime) -> tuple[Text, Text, list[int], int]:
+        """Header success/attempt and retry text, each with its widest clock-driven form.
+
+        ``reserves`` holds both texts' widest forms and the success/attempt text's
+        narrowest form; the last item is where its attempt clock starts.
+        """
         snapshot = self.snapshots.get(account.id)
         times, later = Text(), Text()
-        reserves = [0, 0]
+        reserves = [0, 0, 0]
         if not account.enabled or snapshot is None:
-            return times, later, reserves
+            return times, later, reserves, 0
 
-        def clock(value: datetime) -> str:
-            return short_local_time(value, now).removeprefix("今天 ")
+        lang, text = self.lang, self.text
+
+        def clock(value: datetime, fmt: str = "%H:%M") -> str:
+            return short_local_time(value, now, fmt, lang=lang, bare_today=True)
 
         times.style = "dim"
-        elapsed = "" if snapshot.fetched_at is None else age(snapshot.fetched_at, now)
+        elapsed = "" if snapshot.fetched_at is None else age(snapshot.fetched_at, now, lang)
         times.append(
-            "成功 "
+            text.clock_fetched
             + ("—" if snapshot.fetched_at is None else f"{clock(snapshot.fetched_at)} ({elapsed})")
         )
-        times.append(f" · 尝试 {clock(snapshot.attempted_at)}")
-        reserves[0] = times.cell_len + max(0, AGE_RESERVE - cell_len(elapsed))
+        split = len(times.plain)
+        times.append(text.clock_attempted.format(clock=clock(snapshot.attempted_at)))
+        reserves[0] = times.cell_len + max(0, reserve("age", lang) - cell_len(elapsed))
+        reserves[2] = times.cell_len + (
+            reserve("age_min", lang) - cell_len(elapsed) if elapsed else 0
+        )
         if snapshot.retry_at:
-            remaining = relative_reset(snapshot.retry_at, now, precise=True)
+            remaining = relative_reset(snapshot.retry_at, now, precise=True, lang=lang)
             later.append(
-                f"重试 / retry {short_local_time(snapshot.retry_at, now, '%H:%M:%S').removeprefix('今天 ')} · "
-                + remaining,
+                text.clock_retry.format(clock=clock(snapshot.retry_at, "%H:%M:%S")) + remaining,
                 style=self._color("warning"),
             )
-            reserves[1] = later.cell_len + max(0, RETRY_RESERVE - cell_len(remaining))
-        return times, later, reserves
+            reserves[1] = later.cell_len + max(0, reserve("retry", lang) - cell_len(remaining))
+        return times, later, reserves, split
 
     def _clock_column(self, tier: str, width: int, now: datetime) -> int | None:
         """One board-wide grid column for header clocks: 剩余, else 已用, else the bar.
@@ -885,23 +1108,24 @@ class UsageApp(App[None]):
 
     def _chips(self, account: Account, tier: str, now: datetime) -> Text:
         chips = Text()
+        text = self.text
         snapshot = self.snapshots.get(account.id)
         if not account.enabled:
-            chips.append("⏸ 已禁用 / disabled — 不轮询（a 账号管理）", style="dim")
+            chips.append(text.chip_disabled, style="dim")
             return chips
         if snapshot is None:
-            chips.append("… 等待首次观察 / pending", style="dim italic")
+            chips.append(text.chip_pending, style="dim italic")
             return chips
         code = str(snapshot.fetch_state)
         icon, color = STATE_CHIPS.get(code, ("✖", "error"))
         chips.append(
-            f"{icon} {STATE_LABELS[code]}" + (f" ({code})" if tier == "wide" else ""),
+            f"{icon} {state_label(code, self.lang)}" + (f" ({code})" if tier == "wide" else ""),
             style=f"bold {self._color(color)}",
         )
         state = freshness(snapshot, now, account.effective_poll_interval_seconds)
         if state.last_known:
             chips.append(" · ")
-            chips.append("LAST KNOWN 上次已知", style=f"bold {self._color('warning')}")
+            chips.append(text.chip_last_known, style=f"bold {self._color('warning')}")
         shown = displayed_metrics(snapshot)
         stale = (
             sum(
@@ -918,10 +1142,12 @@ class UsageApp(App[None]):
         if stale:
             count = f" {stale}/{len(shown)}" if shown else ""
             chips.append(" · ")
-            chips.append(f"STALE 过期{count}", style=f"bold {self._color('warning')}")
+            chips.append(
+                text.chip_stale.format(count=count), style=f"bold {self._color('warning')}"
+            )
         else:
             count = f" {len(shown)}/{len(shown)}" if shown else ""
-            chips.append(" " * cell_len(f" · STALE 过期{count}"))
+            chips.append(" " * cell_len(" · " + text.chip_stale.format(count=count)))
         return chips
 
     def _widest_chips(self, tier: str, now: datetime) -> int:
@@ -942,6 +1168,7 @@ class UsageApp(App[None]):
     def _metric_prompt(self, account: Account, metric_id: str) -> Text:
         tier, width, _ = self._layout()
         now = self.now()
+        lang, text = self.lang, self.text
         snapshot = self.snapshots.get(account.id)
         metric = self._metric(account, metric_id)
         state = (
@@ -957,13 +1184,17 @@ class UsageApp(App[None]):
         extra: list[str] = []
         notes: list[str] = []
         reset = Text()
+        # A shorter variant of a fixed reset text, tried when the full one does not fit.
+        short_reset: Text | None = None
         amount: Text | None = None
         heads = [Text()]
         cells: list[Text] = []
+        # Index of the cell narrow rows lift onto the label line (the used/"—" cell).
+        used_index: int | None = None
         if not account.enabled or snapshot is None:
             cells = [
                 Text(
-                    "— 已禁用 / disabled" if not account.enabled else "— 暂无数据 / no data",
+                    text.cell_disabled if not account.enabled else text.cell_no_data,
                     style="dim",
                 )
             ]
@@ -975,7 +1206,7 @@ class UsageApp(App[None]):
                 and metric.balance is None
                 and metric.exact_balance is None
                 and metric.share_percent is None
-                and credit_text(metric) is None
+                and credit_text(metric, lang) is None
             )
             or (
                 metric.quota is not None
@@ -993,18 +1224,19 @@ class UsageApp(App[None]):
         ):
             kind = MetricState.UNKNOWN if metric is None else metric.state
             if kind == MetricState.BLOCKED:
-                placeholder = Text("✖ 阻塞 / blocked", style=f"bold {self._color('secondary')}")
+                placeholder = Text(text.cell_blocked, style=f"bold {self._color('secondary')}")
             elif kind == MetricState.NOT_APPLICABLE:
-                placeholder = Text("不适用 / not applicable", style="dim italic")
+                placeholder = Text(text.cell_not_applicable, style="dim italic")
             else:
-                text = " 未知 / no data "
-                fill = max(2, (bar_w + 1 - cell_len(text)) // 2)
-                placeholder = Text("┄" * fill + text + "┄" * fill, style="dim")
+                unknown = text.cell_unknown
+                fill = max(2, (bar_w + 1 - cell_len(unknown)) // 2)
+                placeholder = Text("┄" * fill + unknown + "┄" * fill, style="dim")
             if cell_len(placeholder.plain) <= bar_w + 1:
                 cells = [cell(placeholder, bar_w + 1), cell(Text("—", style="dim"), used_w)]
             else:
                 cells = [cell(placeholder, bar_w + 1 + 1 + used_w, truncate=False)]
             cells.append(cell(Text("—", style="dim"), rest_w))
+            used_index = 1
             reset = Text("—", style="dim")
         elif metric.balance is not None:
             amount = Text(
@@ -1013,14 +1245,16 @@ class UsageApp(App[None]):
                 if metric_id == "claude.platform.total_balance"
                 else "bold",
             )
-            reset = Text("无周期重置", style="dim")
+            reset = Text(text.cell_no_reset, style="dim")
+            short_reset = Text(text.cell_no_reset_short, style="dim")
         elif (exact := exact_balance_text(metric)) is not None:
             # Exact server money shown at cents; the data keeps the exact amount.
             amount = Text(exact[0], style="bold")
-            reset = Text("无周期重置", style="dim")
+            reset = Text(text.cell_no_reset, style="dim")
+            short_reset = Text(text.cell_no_reset_short, style="dim")
             if exact[1]:
-                notes.append(ROUNDED_NOTE)
-        elif metric.quota is None and (credits := credit_text(metric)) is not None:
+                notes.append(_text("value.rounded", lang))
+        elif metric.quota is None and (credits := credit_text(metric, lang)) is not None:
             # Credits are not money and carry no inferred expiry or reset.
             amount = Text(credits, style="bold")
         elif metric.share_percent is not None:
@@ -1030,12 +1264,16 @@ class UsageApp(App[None]):
             cells = [
                 cell(bar(share, bar_w, style=color, dim=dim), bar_w + 1),
                 cell(
-                    Text(f"已用 {share}%", style=f"{'dim ' if dim else ''}bold {color}"),
+                    Text(
+                        text.cell_used.format(value=f"{share}%"),
+                        style=f"{'dim ' if dim else ''}bold {color}",
+                    ),
                     used_w,
                     truncate=False,
                 ),
                 cell("", rest_w),
             ]
+            used_index = 1
         else:
             quota = metric.quota
             parts = [quota.used_count, quota.limit_count, quota.remaining_count]
@@ -1049,42 +1287,64 @@ class UsageApp(App[None]):
                     if used is not None
                     else cell(Text("—", style="dim"), bar_w + 1),
                     cell(
-                        Text(f"已用 {'—' if used is None else str(used) + '%'}", style=style),
+                        Text(
+                            text.cell_used.format(value="—" if used is None else f"{used}%"),
+                            style=style,
+                        ),
                         used_w,
                         truncate=False,
                     ),
                     cell(
                         Text(
-                            f"剩余 {'—' if quota.remaining_percent is None else str(quota.remaining_percent) + '%'}",
+                            text.cell_left.format(
+                                value="—"
+                                if quota.remaining_percent is None
+                                else f"{quota.remaining_percent}%"
+                            ),
                             style=("dim bold" if dim else "bold"),
                         ),
                         rest_w,
                         truncate=False,
                     ),
                 ]
+                used_index = 1
                 if used is not None and used > 100:
                     heads = [
-                        Text(f"{overage(used)} · ", style=f"bold {self._color('error')}"),
-                        Text("超额 ", style=f"bold {self._color('error')}"),
+                        Text(f"{overage(used, lang)} · ", style=f"bold {self._color('error')}"),
+                        Text(text.overage_word, style=f"bold {self._color('error')}"),
                     ]
                     reset = heads[0][:-3]
                 if any(
                     value is not None
                     for value in (quota.used_count, quota.limit_count, quota.remaining_count)
                 ):
-                    extra.append(f"次数 已用 {parts[0]} / 上限 {parts[1]} / 剩余 {parts[2]}")
+                    extra.append(
+                        text.counts_line.format(used=parts[0], limit=parts[1], left=parts[2])
+                    )
             else:
                 cells = [
                     cell(
-                        Text(f"{parts[0]} / {parts[1]} 次", style="bold"), bar_w + 1, truncate=False
+                        Text(text.counts_short.format(used=parts[0], limit=parts[1]), style="bold"),
+                        bar_w + 1,
+                        truncate=False,
                     ),
-                    cell(Text(f"已用 {parts[0]}", style="bold"), used_w, truncate=False),
-                    cell(Text(f"剩余 {parts[2]}", style="bold"), rest_w, truncate=False),
+                    cell(
+                        Text(text.cell_used.format(value=parts[0]), style="bold"),
+                        used_w,
+                        truncate=False,
+                    ),
+                    cell(
+                        Text(text.cell_left.format(value=parts[2]), style="bold"),
+                        rest_w,
+                        truncate=False,
+                    ),
                 ]
+                used_index = 1
         if amount is not None:
             # Amounts start in the 剩余 column; the label already says it is a balance.
             cells = [cell("", bar_w + 1), cell("", used_w), cell(amount, rest_w, truncate=False)]
-        resets = [reset]
+            used_index = None
+        resets = [reset] if short_reset is None else [reset, short_reset]
         if (
             metric is not None
             and account.enabled
@@ -1095,23 +1355,26 @@ class UsageApp(App[None]):
         ):
             if metric.reset_at is None and metric.quota is not None and metric.expires_at is None:
                 # A missing or invalid reset is unknown, never blank.
-                unknown = Text("重置 — 未知", style="dim")
-                resets = [head + unknown for head in heads] + [Text("重置 —", style="dim")]
+                unknown = Text(_text("reset.unknown", lang), style="dim")
+                resets = [head + unknown for head in heads] + [Text(text.reset_dash, style="dim")]
             elif metric.reset_at is not None and metric.quota is not None:
                 if state is not None and state.reset_passed:
-                    passed = ("⟳ 等待刷新 / awaiting refresh · STALE", "⟳ awaiting refresh · STALE")
-                    bodies = [Text(text, style=self._color("warning")) for text in passed]
+                    passed = (text.reset_passed_full, text.reset_passed_short)
+                    bodies = [Text(body, style=self._color("warning")) for body in passed]
                 else:
                     style = "dim" if dim else ""
-                    full = Text(relative_reset(metric.reset_at, now), style=style)
-                    coarse = Text(relative_reset(metric.reset_at, now, coarse=True), style=style)
+                    full = Text(relative_reset(metric.reset_at, now, lang=lang), style=style)
+                    coarse = Text(
+                        relative_reset(metric.reset_at, now, coarse=True, lang=lang), style=style
+                    )
                     bodies = [full, coarse]
                     if metric.reset_at > now:
-                        absolute = " · " + short_local_time(metric.reset_at, now)
+                        absolute = " · " + short_local_time(metric.reset_at, now, lang=lang)
                         bodies.insert(0, full + Text(absolute, style="dim"))
                 resets = [head + body for head in heads for body in bodies]
             if metric.expires_at is not None:
-                expiry = f"到期 {short_local_time(metric.expires_at, now)}"
+                when = short_local_time(metric.expires_at, now, lang=lang)
+                expiry = _text("expiry.at", lang, (("when", when),))
                 resets = [Text(expiry, style=f"italic {self._color('secondary')}")]
         # Numeric Grok/Console rows need no explanation; failure details stay visible.
         numeric = (
@@ -1122,7 +1385,7 @@ class UsageApp(App[None]):
             and reset.plain != "—"
         )
         detail = (
-            sanitize_text(metric.detail, max_length=1024)
+            metric.detail
             if metric is not None
             and metric.detail
             and not self._hoisted(account)
@@ -1134,7 +1397,8 @@ class UsageApp(App[None]):
         )
         if detail and account.provider == ProviderId.GROK_SUBSCRIPTION:
             # The `未知 / no data` placeholder already says this; Enter details keeps it.
-            detail = detail.replace(GROK_MISSING, "").strip() or None
+            detail = without_key(detail, GROK_MISSING_KEY)
+        detail = sanitize_text(render(detail, lang), max_length=1024) or None if detail else None
         indent = "  " + ("│   " if nest and not last else "    ")
         prompt = Text()
         if tier == "narrow":
@@ -1144,8 +1408,8 @@ class UsageApp(App[None]):
                 # The bare amount (not its wide padded cell) sits on the label line.
                 body = []
                 value = amount
-            elif len(body) > 1 and body[1].plain.startswith(("已用", "—")):
-                value = body.pop(1)
+            elif used_index is not None and len(body) > used_index:
+                value = body.pop(used_index)
             value_w = max(used_w, value.cell_len) if value is not None else 0
             room = width - (value_w + 1) if value is not None else width
             prompt.append_text(cell(prefix + middle(name, room - cell_len(prefix)), room))
@@ -1209,7 +1473,7 @@ class UsageApp(App[None]):
         """26 cells, widened (to 30 at most) only when a visible known label needs it."""
         longest = max(
             (
-                cell_len(METRIC_LABELS.get(metric_id, ""))
+                cell_len(known_label(metric_id, self.lang) or "")
                 for account, metric_id in self.rows
                 if account.enabled
             ),
@@ -1273,44 +1537,61 @@ class UsageApp(App[None]):
         if option_id.startswith("m") and int(option_id[1:]) < len(self.rows):
             account, metric_id = self.rows[int(option_id[1:])]
             self.push_screen(
-                InformationScreen("用量详情 / Details", self.details(account, metric_id))
+                InformationScreen(
+                    lambda lang: TUI[lang].details_title,
+                    lambda lang: self.details(account, metric_id, lang),
+                    self.lang,
+                )
             )
 
-    def details(self, account: Account, metric_id: str) -> str:
-        lines = [self._row_text(account, metric_id), "", GUIDANCE[account.provider]]
+    def details(self, account: Account, metric_id: str, lang: Lang | None = None) -> str:
+        lang = self.lang if lang is None else lang
+        text = TUI[lang]
+        lines = [self._row_text(account, metric_id, lang), "", GUIDANCE[account.provider]]
         snapshot = self.snapshots.get(account.id)
         metric = self._metric(account, metric_id)
         if metric:
             lines.extend(
                 [
-                    f"来源 / provenance: {metric.source.kind}",
-                    f"契约: {metric.source.contract}",
-                    f"版本敏感: {metric.source.version_sensitive}",
-                    f"重置 UTC: {utc_time(metric.reset_at)}",
-                    f"到期 UTC: {utc_time(metric.expires_at)}",
+                    text.d_provenance.format(kind=metric.source.kind),
+                    text.d_contract.format(contract=metric.source.contract),
+                    text.d_version.format(flag=metric.source.version_sensitive),
+                    text.d_reset_utc.format(time=utc_time(metric.reset_at)),
+                    text.d_expiry_utc.format(time=utc_time(metric.expires_at)),
                 ]
             )
             if metric.shared_pool_id:
-                lines.append(f"属于共享池 {metric.shared_pool_id}")
+                lines.append(text.d_pool.format(pool=metric.shared_pool_id))
             if metric.exact_balance is not None:
                 # The row shows cents; the exact server amount stays inspectable here.
                 exact = metric.exact_balance
                 lines.append(
-                    f"精确金额 / exact: {group_thousands(format(exact.amount, 'f'))} {exact.currency}"
+                    text.d_exact.format(
+                        amount=group_thousands(format(exact.amount, "f")), currency=exact.currency
+                    )
                 )
         if snapshot:
             lines.extend(
                 [
-                    f"成功 UTC: {utc_time(snapshot.fetched_at)}",
-                    f"尝试 UTC: {utc_time(snapshot.attempted_at)}",
-                    f"重试 UTC: {utc_time(snapshot.retry_at)}",
+                    text.d_fetched_utc.format(time=utc_time(snapshot.fetched_at)),
+                    text.d_attempted_utc.format(time=utc_time(snapshot.attempted_at)),
+                    text.d_retry_utc.format(time=utc_time(snapshot.retry_at)),
                 ]
             )
             if snapshot.organization_id:
-                lines.append("组织: " + snapshot.organization_id)
+                lines.append(text.d_org.format(org=snapshot.organization_id))
             for grant in snapshot.grants:
                 lines.append(
-                    f"\n赠款 / grant {grant.category}: {grant.name or '—'} / {grant.program_id or '—'} / {grant.id or '—'}\n  授予 {grant.granted.format()} · 剩余 {grant.remaining.format()}\n  到期 {local_time(grant.expires_at)} · UTC {utc_time(grant.expires_at)}"
+                    text.d_grant.format(
+                        category=grant.category,
+                        name=grant.name or "—",
+                        program=grant.program_id or "—",
+                        id=grant.id or "—",
+                        granted=grant.granted.format(),
+                        remaining=grant.remaining.format(),
+                        local=local_time(grant.expires_at),
+                        utc=utc_time(grant.expires_at),
+                    )
                 )
         return "\n".join(lines)
 
@@ -1324,7 +1605,7 @@ class UsageApp(App[None]):
         self._refreshing = True
         try:
             await self.scheduler.refresh(self.selected_account)
-            self._notice = "刷新请求已合并 / refresh pending；仍遵守限流重试期限。"
+            self._notice = "refresh_pending"
             self._render_header()
         finally:
             self._refreshing = False
@@ -1379,7 +1660,9 @@ class UsageApp(App[None]):
         if self.account_store is None or self.credential_store is None:
             self.push_screen(
                 InformationScreen(
-                    "账号管理", "暂无账号。需要注入账号与凭据存储后添加连接；不读取隐式配置。"
+                    lambda lang: TUI[lang].accounts_title,
+                    lambda lang: TUI[lang].accounts_empty,
+                    self.lang,
                 )
             )
             return
@@ -1407,8 +1690,7 @@ class UsageApp(App[None]):
     def action_help(self) -> None:
         self.push_screen(
             InformationScreen(
-                "帮助 / Help",
-                "q / Ctrl-C 退出（包括对话框）\nr 请求刷新；调度器合并并遵守重试期限\na 账号管理（Shift+↑↓ 或拖动调整账号顺序）；DEMO 只读\nTab / Shift-Tab 切换控件；↑↓ 选择并滚动；Enter 查看详情\nEscape 主界面取消选择；弹窗返回\n\n已用 / 剩余为数值，条形图仅绘图限制在 100%。\nSTALE / LAST KNOWN 为旧观察，不是当前实时额度。倒计时结束等待刷新，不会清零。\n余额有币种；赠款到期不等于周期重置。OpenAI Platform 金额按分显示（银行家舍入，舍入时注明）；Codex credits 余额显示两位小数；金额与 credits 按千位加逗号；API/数据保留精确值。GrokBuild / GrokChat 消耗同一共享池。\nCodex weekly (7d) 为七天窗口，不表示日历周；缺失时显示未知。Codex 5h 及其他时长/独立池仅在上游报告时显示，不相加。DEMO 是合成样例，不是实时额度证据。\n\n凭据过期请在官方客户端重新登录或在账号管理中替换；本程序不刷新上游令牌。",
+                lambda lang: TUI[lang].help_title, lambda lang: TUI[lang].help_body, self.lang
             )
         )
 

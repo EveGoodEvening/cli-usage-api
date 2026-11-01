@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccountView, Dashboard, Metric } from "./types";
 import fixture from "./mock/demo-dashboard.json";
+import { raw } from "./i18n/render";
 import {
   grantCountLabel,
   hoistedDetail,
@@ -17,7 +18,7 @@ const byProvider = (d: Dashboard, p: string) => d.accounts.find((a) => a.account
 
 const base: Metric = {
   id: "grok.subscription.shared_pool",
-  label: "x",
+  label: raw("x"),
   state: "ready",
   source: { kind: "private_http", contract: "c", version_sensitive: false },
   quota: null,

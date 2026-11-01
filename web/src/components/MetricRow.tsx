@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Metric } from "../types";
+import type { Lang, Metric } from "../types";
 import {
   UNKNOWN,
   creditsText,
@@ -12,7 +12,10 @@ import {
   shortLocal,
   timeTitle,
 } from "../format";
-import { METRIC_LABELS, metricLabel, metricValue } from "../semantics";
+import { useI18n } from "../i18n";
+import { isMessage, segments, tr } from "../i18n/render";
+import type { UiText } from "../i18n/ui";
+import { detailText, knownLabel, metricLabel, metricValue } from "../semantics";
 import { TOTAL_BALANCE_ID, isBalanceRowId, isCreditsRowId, isQuotaRowId } from "../view";
 import { Facts, type Fact } from "./Facts";
 import { Meter } from "./Meter";
@@ -35,8 +38,6 @@ export interface MetricRowProps {
   factsId?: string;
 }
 
-const RESET_UNKNOWN = "重置 — 未知";
-
 interface Timing {
   /** Desktop/tablet reset cell content. */
   cell: ReactNode;
@@ -46,16 +47,17 @@ interface Timing {
   title?: string;
 }
 
-function timing(metric: Metric | null, now: number, quotaLike: boolean): Timing {
+function timing(metric: Metric | null, now: number, quotaLike: boolean, lang: Lang, ui: UiText): Timing {
   const reset = parseTime(metric?.reset_at ?? null);
   const expiry = parseTime(metric?.expires_at ?? null);
   if (metric && reset !== null) {
     const passed = reset <= now;
-    const rel = relativeUntil(reset, now);
+    const rel = relativeUntil(reset, now, false, lang);
+    const title = timeTitle(metric.reset_at, reset, ui.prefixReset, lang);
     return {
       cell: (
-        <time className="row__reset" dateTime={metric.reset_at ?? undefined} title={timeTitle(metric.reset_at, reset, "重置 ")}>
-          <span className="row__reset-when">重置 {shortLocal(reset, now)}</span>
+        <time className="row__reset" dateTime={metric.reset_at ?? undefined} title={title}>
+          <span className="row__reset-when">{ui.resetAt(shortLocal(reset, now, lang))}</span>
           {passed ? (
             <span className="is-warn"> · {rel}</span>
           ) : (
@@ -63,113 +65,144 @@ function timing(metric: Metric | null, now: number, quotaLike: boolean): Timing 
           )}
         </time>
       ),
-      title: timeTitle(metric.reset_at, reset, "重置 "),
+      title,
       phone: passed ? (
-        <span className="is-warn">重置已过 · {rel}</span>
+        <span className="is-warn">{ui.resetPassedRel(rel)}</span>
       ) : (
-        <time dateTime={metric.reset_at ?? undefined} title={timeTitle(metric.reset_at, reset, "重置 ")}>
-          {rel}重置
+        <time dateTime={metric.reset_at ?? undefined} title={title}>
+          {ui.relReset(rel)}
         </time>
       ),
     };
   }
   if (metric && expiry !== null) {
+    const title = timeTitle(metric.expires_at, expiry, ui.prefixExpiry, lang);
+    const when = tr("expiry.at", lang, { when: shortLocal(expiry, now, lang) });
     return {
       cell: (
-        <time className="row__reset" dateTime={metric.expires_at ?? undefined} title={timeTitle(metric.expires_at, expiry, "到期 ")}>
-          <span className="row__reset-when">到期 {shortLocal(expiry, now)}</span>
+        <time className="row__reset" dateTime={metric.expires_at ?? undefined} title={title}>
+          <span className="row__reset-when">{when}</span>
         </time>
       ),
       phone: (
-        <time dateTime={metric.expires_at ?? undefined} title={timeTitle(metric.expires_at, expiry, "到期 ")}>
-          到期 {shortLocal(expiry, now)}
+        <time dateTime={metric.expires_at ?? undefined} title={title}>
+          {when}
         </time>
       ),
-      title: timeTitle(metric.expires_at, expiry, "到期 "),
+      title,
     };
   }
   if (quotaLike) {
+    const unknown = tr("reset.unknown", lang);
     return {
       cell: (
         <span className="row__reset row__reset--unknown">
-          <span className="row__reset-when">{RESET_UNKNOWN}</span>
+          <span className="row__reset-when">{unknown}</span>
         </span>
       ),
-      phone: <span>{RESET_UNKNOWN}</span>,
+      phone: <span>{unknown}</span>,
     };
   }
   return { cell: <span className="row__reset" />, phone: null };
 }
 
 /**
+ * The lead and the signed amount of a balance mismatch note. A structured
+ * console.total_mismatch message is split by its `difference` parameter; legacy
+ * plain text (an older server) falls back to its last " = ".
+ */
+function mismatchParts(detail: string, metric: Metric | null, lang: Lang): [string, string] | null {
+  if (metric && isMessage(metric.detail, "console.total_mismatch")) {
+    const pieces = segments(metric.detail, lang);
+    const at = pieces.findIndex(([, param]) => param === "difference");
+    if (at >= 0) {
+      const lead = pieces.slice(0, at).map(([text]) => text).join("").trim();
+      const tail = pieces.slice(at + 1).map(([text]) => text).join("");
+      return [lead, pieces[at]![0] + tail];
+    }
+  }
+  const at = detail.lastIndexOf(" = ");
+  return at < 0 ? null : [detail.slice(0, at + 2), detail.slice(at + 3)];
+}
+
+/**
  * A balance mismatch difference takes the total row's reset/expiry cell. The
  * signed amount never truncates; only its "总额 − 明细合计 =" lead does.
  */
-function mismatchCell(detail: string, time: Timing): ReactNode {
+function mismatchCell(detail: string, metric: Metric | null, time: Timing, lang: Lang): ReactNode {
   // The flex gap stands in for the space before the amount: a trailing space
   // inside the nowrap lead would collapse at its line end.
-  const at = detail.lastIndexOf(" = ");
+  const parts = mismatchParts(detail, metric, lang);
   const title = time.title ? `${detail} · ${time.title}` : detail;
   return (
     <span className="row__reset row__reset--mismatch" title={title}>
-      {at < 0 ? (
+      {parts === null ? (
         <span className="row__reset-what">{detail}</span>
       ) : (
         <>
-          <span className="row__reset-what">{detail.slice(0, at + 2)}</span>
-          <span className="num">{detail.slice(at + 3)}</span>
+          <span className="row__reset-what">{parts[0]}</span>
+          <span className="num">{parts[1]}</span>
         </>
       )}
     </span>
   );
 }
 
-function sourceText(metric: Metric): string {
-  const kind = metric.source.kind === "offline_demo" ? "离线合成演示" : metric.source.kind;
-  return `${kind}，契约 ${metric.source.contract}${metric.source.version_sensitive ? "（版本敏感）" : ""}`;
+function sourceText(metric: Metric, ui: UiText): string {
+  const kind = metric.source.kind === "offline_demo" ? ui.offlineDemo : metric.source.kind;
+  return ui.source(kind, metric.source.contract, metric.source.version_sensitive);
 }
 
-const UNLIMITED_TEXT = "不限量 / Unlimited";
-
-function rowFacts(metric: Metric): Fact[] {
-  const value = metricValue(metric);
+function rowFacts(metric: Metric, lang: Lang, ui: UiText): Fact[] {
+  const value = metricValue(metric, lang);
+  const unlimitedText = tr("value.unlimited", lang);
   const q = metric.quota;
   const reset = parseTime(metric.reset_at);
   const expiry = parseTime(metric.expires_at);
   const items: Fact[] = [];
   if (value.kind === "share") {
-    items.push({ label: "已用", value: percentText(value.used) });
+    items.push({ label: ui.factUsed, value: percentText(value.used) });
   } else if (value.kind === "credits" || value.kind === "unlimited" || (isCreditsRowId(metric.id) && !q)) {
     // A positive unlimited report is a value, not an unknown amount: never "—" beside it.
     const credits =
-      metric.credits != null ? creditsText(metric.credits) : metric.unlimited === true ? UNLIMITED_TEXT : UNKNOWN;
-    items.push({ label: "Credits", value: credits });
+      metric.credits != null ? creditsText(metric.credits) : metric.unlimited === true ? unlimitedText : UNKNOWN;
+    items.push({ label: ui.factCredits, value: credits });
   } else if (value.kind === "exact") {
     // The row shows cents; the exact server amount stays inspectable here.
-    items.push({ label: "余额", value: value.text });
-    items.push({ label: "精确金额", value: <span className="mono">{exactMoneyText(metric.exact_balance)}</span> });
+    items.push({ label: ui.factBalance, value: value.text });
+    items.push({ label: ui.factExact, value: <span className="mono">{exactMoneyText(metric.exact_balance)}</span> });
   } else if (value.kind === "balance" || (isBalanceRowId(metric.id) && !q)) {
-    items.push({ label: "余额", value: value.kind === "balance" ? formatMoney(metric.balance) : UNKNOWN });
+    items.push({ label: ui.factBalance, value: value.kind === "balance" ? formatMoney(metric.balance) : UNKNOWN });
   } else {
-    items.push({ label: "已用 / 剩余", value: `${percentText(q?.used_percent)} / ${percentText(q?.remaining_percent)}` });
+    items.push({
+      label: ui.factUsedLeft,
+      value: `${percentText(q?.used_percent)} / ${percentText(q?.remaining_percent)}`,
+    });
   }
-  if (metric.unlimited === true && !items.some((f) => f.value === UNLIMITED_TEXT)) {
-    items.push({ label: "上限", value: UNLIMITED_TEXT });
+  if (metric.unlimited === true && !items.some((f) => f.value === unlimitedText)) {
+    items.push({ label: ui.factLimit, value: unlimitedText });
   }
   if (q && (q.used_count !== null || q.limit_count !== null || q.remaining_count !== null)) {
     items.push({
-      label: "次数",
-      value: `已用 ${q.used_count ?? UNKNOWN} / 上限 ${q.limit_count ?? UNKNOWN} / 剩余 ${q.remaining_count ?? UNKNOWN}`,
+      label: ui.factCount,
+      value: ui.countsValue(
+        String(q.used_count ?? UNKNOWN),
+        String(q.limit_count ?? UNKNOWN),
+        String(q.remaining_count ?? UNKNOWN),
+      ),
     });
   }
-  items.push({ label: "重置", value: fullLocalZoned(reset) });
-  items.push({ label: "重置 UTC", value: <span className="mono">{metric.reset_at ?? UNKNOWN}</span> });
-  items.push({ label: "到期", value: fullLocalZoned(expiry) });
-  items.push({ label: "到期 UTC", value: <span className="mono">{metric.expires_at ?? UNKNOWN}</span> });
-  if (metric.shared_pool_id) items.push({ label: "共享池", value: <span className="mono">{metric.shared_pool_id}</span> });
-  items.push({ label: "来源", value: sourceText(metric) });
-  items.push({ label: "指标 ID", value: <span className="mono">{metric.id}</span> });
-  if (metric.detail) items.push({ label: "说明", value: metric.detail, wide: true });
+  items.push({ label: ui.factReset, value: fullLocalZoned(reset) });
+  items.push({ label: ui.factResetUtc, value: <span className="mono">{metric.reset_at ?? UNKNOWN}</span> });
+  items.push({ label: ui.factExpiry, value: fullLocalZoned(expiry) });
+  items.push({ label: ui.factExpiryUtc, value: <span className="mono">{metric.expires_at ?? UNKNOWN}</span> });
+  if (metric.shared_pool_id) {
+    items.push({ label: ui.factPool, value: <span className="mono">{metric.shared_pool_id}</span> });
+  }
+  items.push({ label: ui.factSource, value: sourceText(metric, ui) });
+  items.push({ label: ui.factMetricId, value: <span className="mono">{metric.id}</span> });
+  const note = detailText(metric, lang);
+  if (note) items.push({ label: ui.factNote, value: note, wide: true });
   return items;
 }
 
@@ -190,8 +223,9 @@ export function MetricRow({
   onToggle,
   factsId,
 }: MetricRowProps) {
-  const label = metric ? metricLabel(metric) : (METRIC_LABELS[id] ?? id);
-  const value = metric ? metricValue(metric) : ({ kind: "missing", text: "未知" } as const);
+  const { lang, ui } = useI18n();
+  const label = metric ? metricLabel(metric, lang) : (knownLabel(id, lang) ?? id);
+  const value = metric ? metricValue(metric, lang) : ({ kind: "missing", text: ui.missing.unknown } as const);
   const money = isBalanceRowId(id) && value.kind !== "share" && !metric?.quota;
   // Credits and "unlimited" are figures, not utilization: no meter, no reset.
   const credits =
@@ -216,29 +250,29 @@ export function MetricRow({
     used = (
       <>
         <Fig text={UNKNOWN} className="fig--unknown" />
-        <span className="unit"> {value.kind === "missing" ? value.text : "未知"}</span>
+        <span className="unit"> {value.kind === "missing" ? value.text : ui.missing.unknown}</span>
       </>
     );
-    time = timing(metric, now, isQuotaRowId(id));
+    time = timing(metric, now, isQuotaRowId(id), lang, ui);
     if (time.phone) sub = [time.phone];
   } else if (value.kind === "balance") {
     const negative = !!metric.balance && metric.balance.minor < 0;
     used = <Fig text={formatMoney(metric.balance)} className={negative ? "is-error" : undefined} />;
-    time = timing(metric, now, false);
+    time = timing(metric, now, false, lang, ui);
     if (time.phone) sub = [time.phone];
   } else if (value.kind === "exact") {
     used = <Fig text={value.text} className={value.negative ? "is-error" : undefined} />;
-    time = timing(metric, now, false);
+    time = timing(metric, now, false, lang, ui);
     if (time.phone) sub = [time.phone];
   } else if (value.kind === "credits") {
     const text = creditsText(value.amount);
     const negative = text !== UNKNOWN && value.amount.startsWith("-");
     used = <Fig text={text} className={negative ? "is-error" : text === UNKNOWN ? "fig--unknown" : undefined} />;
-    time = timing(metric, now, false);
+    time = timing(metric, now, false, lang, ui);
     if (time.phone) sub = [time.phone];
   } else if (value.kind === "unlimited") {
-    used = <Fig text="不限量" />;
-    time = timing(metric, now, false);
+    used = <Fig text={ui.unlimitedShort} />;
+    time = timing(metric, now, false, lang, ui);
     if (time.phone) sub = [time.phone];
   } else if (value.kind === "share") {
     // A product/pool share draws bar + 已用 only: no remaining, no reset.
@@ -247,7 +281,7 @@ export function MetricRow({
     used = (
       <>
         <Fig text={percentText(value.used)} />
-        <span className="unit"> 已用</span>
+        <span className="unit">{ui.usedUnit}</span>
       </>
     );
     time = { cell: <span className="row__reset" />, phone: null };
@@ -257,17 +291,18 @@ export function MetricRow({
     used = (
       <>
         <Fig text={percentText(value.used)} className={value.overage ? "is-error" : undefined} />
-        <span className="unit"> 已用</span>
+        <span className="unit">{ui.usedUnit}</span>
       </>
     );
     const remaining = (
       <span className="row__rem">
-        剩余 <span className="num">{percentText(value.remaining)}</span>
+        {ui.leftWord}
+        <span className="num">{percentText(value.remaining)}</span>
       </span>
     );
     const over = value.overage ? (
       <span className="row__over">
-        <span className="row__over-word">超额 </span>+{value.overage}%
+        <span className="row__over-word">{ui.overWord}</span>+{value.overage}%
       </span>
     ) : null;
     rest = (
@@ -276,14 +311,17 @@ export function MetricRow({
         {over}
       </>
     );
-    time = timing(metric, now, true);
+    time = timing(metric, now, true, lang, ui);
     sub = [remaining, time.phone];
     if (over) sub.push(over);
     if (value.counts && q) {
       counts = (
         <span className="row__counts">
-          次数 已用 <span className="num">{q.used_count ?? UNKNOWN}</span> / 上限{" "}
-          <span className="num">{q.limit_count ?? UNKNOWN}</span> / 剩余{" "}
+          {ui.countsUsed}
+          <span className="num">{q.used_count ?? UNKNOWN}</span>
+          {ui.countsLimit}
+          <span className="num">{q.limit_count ?? UNKNOWN}</span>
+          {ui.countsLeft}
           <span className="num">{q.remaining_count ?? UNKNOWN}</span>
         </span>
       );
@@ -291,7 +329,7 @@ export function MetricRow({
   }
   const diff = mismatch && detail ? detail : null;
   if (diff) {
-    time = { ...time, cell: mismatchCell(diff, time) };
+    time = { ...time, cell: mismatchCell(diff, metric, time, lang) };
     sub.push(<span className="is-warn">{diff}</span>);
   }
   sub = sub.filter(Boolean);
@@ -325,14 +363,14 @@ export function MetricRow({
         {counts}
       </button>
       {detail && !diff && !expanded ? <p className="row__detail">{detail}</p> : null}
-      {expanded && metric ? <Facts className="row__facts" id={factsId} items={rowFacts(metric)} /> : null}
+      {expanded && metric ? <Facts className="row__facts" id={factsId} items={rowFacts(metric, lang, ui)} /> : null}
       {expanded && !metric ? (
         <Facts
           className="row__facts"
           id={factsId}
           items={[
-            { label: "指标 ID", value: <span className="mono">{id}</span> },
-            { label: "说明", value: "这次读取没有返回这一项，当前值未知，不代表 0。", wide: true },
+            { label: ui.factMetricId, value: <span className="mono">{id}</span> },
+            { label: ui.factNote, value: ui.absentNote, wide: true },
           ]}
         />
       ) : null}

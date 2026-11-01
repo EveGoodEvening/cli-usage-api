@@ -28,14 +28,14 @@ describe("session end on authenticated failures", () => {
 
   it("turns a 429 into a rate-limited notice with a Retry-After cooldown", () => {
     expect(signOutNotice(new ApiError("rate_limited", 429, 42), NOW)).toEqual({
-      message: API_ERROR_MESSAGES.rate_limited,
+      reason: expect.objectContaining({ kind: "rate_limited" }),
       retryAt: NOW + 42_000,
     });
     expect(signOutNotice(new ApiError("rate_limited", 429, null), NOW)?.retryAt).toBe(
       NOW + DEFAULT_RETRY_AFTER * 1000,
     );
     expect(signOutNotice(new ApiError("unauthorized", 401), NOW)).toEqual({
-      message: "令牌已失效或被撤销，请重新输入。",
+      reason: "revoked",
       retryAt: null,
     });
     expect(signOutNotice(undefined, NOW)).toBeNull();
@@ -54,7 +54,7 @@ describe("Login after a rate-limited session end", () => {
   });
 
   it("enables Connect once the cooldown has passed", () => {
-    const html = renderLogin({ message: API_ERROR_MESSAGES.rate_limited, retryAt: Date.now() - 1000 });
+    const html = renderLogin({ reason: new ApiError("rate_limited", 429), retryAt: Date.now() - 1000 });
     expect(html).toContain(API_ERROR_MESSAGES.rate_limited);
     expect(html).not.toContain("秒后才能重新连接");
     const button = submitButton(html);

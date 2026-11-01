@@ -25,8 +25,14 @@ from cli_usage_api.domain import (
     SourceKind,
     TransportError,
 )
+from cli_usage_api.i18n import render
 from cli_usage_api.providers.claude import ClaudeProvider
 from cli_usage_api.transport import Transport
+
+
+def zh(text):
+    return render(text, "zh")
+
 
 NOW = datetime(2026, 10, 28, 12, tzinfo=UTC)
 ACCOUNT = Account(
@@ -301,7 +307,7 @@ async def test_bad_reset_does_not_hide_conflicting_duplicates(payload, malformed
     assert snapshot.fetch_state == FetchState.PARTIAL
     assert snapshot.metrics[2].state == MetricState.UNKNOWN
     assert snapshot.metrics[2].quota is None
-    assert snapshot.metrics[2].detail == "Fable 窗口数值冲突。"
+    assert zh(snapshot.metrics[2].detail) == "Fable 窗口数值冲突。"
     assert all(row.state == MetricState.READY for row in snapshot.metrics[:2])
 
 
@@ -315,7 +321,7 @@ async def test_conflicting_valid_scoped_duplicates_reject_fable_not_siblings(pay
     snapshot = await provider.fetch(ACCOUNT, CREDENTIAL, NOW)
     assert snapshot.fetch_state == FetchState.PARTIAL
     assert snapshot.metrics[2].state == MetricState.UNKNOWN
-    assert snapshot.metrics[2].detail == "Fable 窗口数值冲突。"
+    assert zh(snapshot.metrics[2].detail) == "Fable 窗口数值冲突。"
     assert all(row.state == MetricState.READY for row in snapshot.metrics[:2])
 
 
@@ -348,7 +354,7 @@ async def test_absent_fable_never_infers_eligibility_or_substitutes_opus(payload
     assert snapshot.fetch_state == FetchState.PARTIAL
     assert snapshot.metrics[2].state == MetricState.UNKNOWN
     assert snapshot.metrics[2].quota is None
-    assert snapshot.metrics[2].detail == "本次未返回。"
+    assert zh(snapshot.metrics[2].detail) == "本次未返回。"
 
 
 @pytest.mark.parametrize(
@@ -541,7 +547,7 @@ async def test_capped_extra_usage_reports_spend_cap_and_utilization(payload):
     assert snapshot.fetch_state == FetchState.OK
     assert snapshot.diagnostic is None
     row = extra_row(snapshot)
-    assert row.label == "Claude 额外用量"
+    assert zh(row.label) == "Claude 额外用量"
     assert row.state == MetricState.READY
     assert row.source.kind == SourceKind.PRIVATE_HTTP and row.source.version_sensitive
     assert row.spent == Money(1234, "USD", 2)
@@ -551,8 +557,8 @@ async def test_capped_extra_usage_reports_spend_cap_and_utilization(payload):
     assert row.unlimited is False
     assert row.balance is None and row.credits is None and row.share_percent is None
     assert row.reset_at is None
-    assert "no reset time" in row.detail
-    assert "unavailable" not in row.detail
+    assert "no reset time" in zh(row.detail)
+    assert "unavailable" not in zh(row.detail)
 
 
 async def test_utilization_is_never_derived_from_amounts(payload):
@@ -563,7 +569,7 @@ async def test_utilization_is_never_derived_from_amounts(payload):
     payload["extra_usage"] = capped(utilization=-1)
     row = extra_row(await fetch(payload))
     assert row.quota is None
-    assert "utilization" in row.detail
+    assert "utilization" in zh(row.detail)
 
 
 async def test_unlimited_extra_usage_has_no_cap_or_quota(payload):
@@ -574,7 +580,7 @@ async def test_unlimited_extra_usage_has_no_cap_or_quota(payload):
     assert row.spend_limit is None
     assert row.quota is None
     assert row.spent == Money(1234, "USD", 2)
-    assert "No monthly spending cap" in row.detail
+    assert "No monthly spending cap" in zh(row.detail)
 
 
 @pytest.mark.parametrize(
@@ -597,10 +603,10 @@ async def test_disabled_extra_usage_sanitizes_reason(payload, reason, shown):
     assert row.state == MetricState.READY
     # A disabled account with no monthly limit is not positively unlimited.
     assert row.unlimited is False
-    assert "currently unavailable" in row.detail
-    assert ("Reason: out_of_credits." in row.detail) is shown
-    assert "script" not in row.detail and "Out Of" not in row.detail
-    assert "Reason" in row.detail if shown else "Reason" not in row.detail
+    assert "currently unavailable" in zh(row.detail)
+    assert ("Reason: out_of_credits." in zh(row.detail)) is shown
+    assert "script" not in zh(row.detail) and "Out Of" not in zh(row.detail)
+    assert "Reason" in zh(row.detail) if shown else "Reason" not in zh(row.detail)
 
 
 @pytest.mark.parametrize("currency", ["absent", None, "XYZ", "US", "usd$", 840])
@@ -616,7 +622,7 @@ async def test_missing_or_unsupported_currency_leaves_amounts_unknown(payload, c
     assert row.spent is None and row.spend_limit is None
     # Other fields remain usable; no USD default is assumed.
     assert row.quota.used_percent == Decimal("24.68")
-    assert "Currency" in row.detail
+    assert "Currency" in zh(row.detail)
     assert "USD" not in repr(row)
 
 
@@ -636,8 +642,8 @@ async def test_invalid_amounts_are_unknown_not_zero(payload, raw):
     row = extra_row(snapshot)
     assert row.state == MetricState.READY
     assert row.spent is None and row.spend_limit is None
-    assert "spend is invalid" in row.detail
-    assert "monthly limit is invalid" in row.detail
+    assert "spend is invalid" in zh(row.detail)
+    assert "monthly limit is invalid" in zh(row.detail)
     # An invalid (non-null) cap is not "unlimited"; utilization still describes it.
     assert row.unlimited is False
     assert row.quota.used_percent == Decimal("24.68")
@@ -683,7 +689,7 @@ async def test_malformed_extra_usage_is_unknown_row(payload, raw):
     assert snapshot.diagnostic is None
     row = extra_row(snapshot)
     assert row.state == MetricState.UNKNOWN
-    assert "invalid" in row.detail
+    assert "invalid" in zh(row.detail)
     assert row.spent is None and row.spend_limit is None and row.quota is None
 
 
@@ -708,7 +714,7 @@ async def test_missing_monthly_limit_key_is_unknown_cap_not_unlimited(payload):
     assert row.unlimited is False
     assert row.spend_limit is None
     assert row.quota is None
-    assert "cap is unknown" in row.detail
+    assert "cap is unknown" in zh(row.detail)
 
 
 async def test_optional_row_does_not_change_partial_state(payload):
@@ -830,15 +836,15 @@ async def test_organization_makes_usage_then_credits_with_exact_headers(payload)
     assert ids[-1] == MetricId.CLAUDE_CREDIT_BALANCE
     row = credit_row(snapshot)
     assert row.state == MetricState.READY
-    assert row.label == "Claude credits 余额"
+    assert zh(row.label) == "Claude credits 余额"
     assert row.balance == Money(13750, "USD", 2)
     assert row.quota is None and row.reset_at is None and row.spent is None
     assert row.source.contract == "claude.oauth.prepaid.credits"
     assert row.source.version_sensitive is True
-    assert "自动充值关。" in row.detail
-    assert "有效期 12 个月。" in row.detail
-    assert "subscription allowance" not in row.detail and "no reset" not in row.detail
-    assert "promotional" not in row.detail and "促销" not in row.detail
+    assert "自动充值关。" in zh(row.detail)
+    assert "有效期 12 个月。" in zh(row.detail)
+    assert "subscription allowance" not in zh(row.detail) and "no reset" not in zh(row.detail)
+    assert "promotional" not in zh(row.detail) and "促销" not in zh(row.detail)
     assert snapshot.grants == ()
 
 
@@ -911,7 +917,7 @@ async def test_credits_failure_keeps_usage_rows_and_is_partial(payload, status, 
     row = credit_row(snapshot)
     assert row.state == MetricState.UNKNOWN
     assert row.balance is None
-    assert row.detail == detail
+    assert zh(row.detail) == detail
     assert "leak" not in json.dumps(snapshot.to_dict())
 
 
@@ -967,7 +973,7 @@ async def test_credits_schema_error_is_unknown_partial(payload, body):
     assert snapshot.fetch_state == FetchState.PARTIAL
     row = credit_row(snapshot)
     assert row.state == MetricState.UNKNOWN
-    assert row.detail == "响应格式无效。"
+    assert zh(row.detail) == "响应格式无效。"
 
 
 @pytest.mark.parametrize("currency", ["absent", None, "", "US", "XYZ", "usd$", 840, ["USD"]])
@@ -981,7 +987,7 @@ async def test_missing_or_unsupported_currency_is_unknown_not_usd(payload, curre
     row = credit_row(snapshot)
     assert row.state == MetricState.UNKNOWN
     assert row.balance is None
-    assert "币种缺失或不受支持。" in row.detail
+    assert "币种缺失或不受支持。" in zh(row.detail)
     assert snapshot.fetch_state == FetchState.PARTIAL
 
 
@@ -1080,11 +1086,25 @@ async def test_promo_summary_is_detail_only_and_excludes_expired(payload):
     assert row.balance == Money(13750, "USD", 2)
     assert row.expires_at is None and row.reset_at is None
     assert snapshot.grants == ()
-    assert "含促销 7.50 USD（2 笔），最早 2026-11-15 到期。" in row.detail
-    assert "T00:00:00Z" not in row.detail
-    assert "1 笔促销已过期。" in row.detail
-    assert "无效" not in row.detail
+    assert "含促销 7.50 USD（2 笔），最早 2026-11-15 到期。" in zh(row.detail)
+    assert render(row.detail, "en") == (
+        "Auto-reload off. Valid for 12 months. Includes 7.50 USD in promo credit (2 grants);"
+        " earliest expires 2026-11-15. 1 promo grant expired."
+    )
+    assert "T00:00:00Z" not in zh(row.detail)
+    assert "1 笔促销已过期。" in zh(row.detail)
+    assert "无效" not in zh(row.detail)
     assert snapshot.fetch_state == FetchState.OK
+
+
+async def test_unrepresentable_promo_sum_is_reported_invalid(payload):
+    # Beyond the web's safe integers the sum is not shown on either surface.
+    credits = {**CREDITS, "promo_tranches": [tranche(10**15)] * 10}
+    snapshot, _ = await fetch_credits(payload, credits)
+    row = credit_row(snapshot)
+    assert row.balance == Money(13750, "USD", 2)
+    assert "含促销" not in zh(row.detail)
+    assert "部分促销条目无效。" in zh(row.detail)
 
 
 @pytest.mark.parametrize(
@@ -1106,16 +1126,16 @@ async def test_invalid_promo_entries_make_summary_partial_never_zero(payload, ba
     row = credit_row(snapshot)
     assert row.state == MetricState.READY
     assert row.balance == Money(13750, "USD", 2)
-    assert "含促销 3.00 USD（1 笔）" in row.detail
-    assert "部分促销条目无效。" in row.detail
+    assert "含促销 3.00 USD（1 笔）" in zh(row.detail)
+    assert "部分促销条目无效。" in zh(row.detail)
 
 
 async def test_only_invalid_promo_entries_do_not_claim_none_active(payload):
     snapshot, _ = await fetch_credits(payload, {**CREDITS, "promo_tranches": [tranche("x")]})
     row = credit_row(snapshot)
-    assert "含促销" not in row.detail
-    assert "0.00" not in row.detail
-    assert "部分促销条目无效。" in row.detail
+    assert "含促销" not in zh(row.detail)
+    assert "0.00" not in zh(row.detail)
+    assert "部分促销条目无效。" in zh(row.detail)
 
 
 @pytest.mark.parametrize("raw", [{}, "x", 1])
@@ -1123,14 +1143,14 @@ async def test_malformed_promo_array_is_unknown_summary(payload, raw):
     snapshot, _ = await fetch_credits(payload, {**CREDITS, "promo_tranches": raw})
     row = credit_row(snapshot)
     assert row.balance == Money(13750, "USD", 2)
-    assert "促销信息格式无效。" in row.detail
+    assert "促销信息格式无效。" in zh(row.detail)
 
 
 async def test_empty_promo_array_adds_no_promo_note(payload):
     snapshot, _ = await fetch_credits(payload, {**CREDITS, "promo_tranches": []})
     row = credit_row(snapshot)
     assert row.balance == Money(13750, "USD", 2)
-    assert "promotional" not in row.detail and "促销" not in row.detail
+    assert "promotional" not in zh(row.detail) and "促销" not in zh(row.detail)
 
 
 @pytest.mark.parametrize(

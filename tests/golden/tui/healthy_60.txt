@@ -1,0 +1,369 @@
+== banner
+DEMO 离线合成演示 — 不代表真实账号或已验证的 Codex 实时额度
+== hint
+窗口较小：↑↓ 滚动，Enter 详情；建议放大终端
+== status
+fresh 5 · STALE 0 · pending 0
+== selector
+全部账号
+FICTIONAL DEMO · Claude
+FICTIONAL DEMO · Console
+FICTIONAL DEMO · Codex
+FICTIONAL DEMO · Grok
+FICTIONAL DEMO · OpenAI Platform
+== options
+-- option 0
+▌● 正常                    FICTIONAL DEMO · Claude   
+  成功 12:00 (刚刚) · 尝试 12:00                     
+  ⓘ Fictional synthetic demonstration; not live 
+  account data.
+-- option 1
+  Claude 5h 用量                         已用 37.5%  
+  ███░░░░░  剩余 62.5%  2小时后 · 今天 14:00
+-- option 2
+  Claude 每周用量                        已用 62.25% 
+  ████░░░░  剩余 37.75% 3天后 · 周六 12:00
+-- option 3
+  Claude Fable 每周用量                  已用 110.25%
+  ████████▶ 剩余 0%     超额 +10.25% · 3天后
+-- option 4
+  Claude credits 余额                       25.00 USD
+  无周期重置
+-- option 5
+▌● 正常                    FICTIONAL DEMO · Console  
+  成功 12:00 (刚刚) · 尝试 12:00                     
+-- option 6
+  Claude Platform 购买余额                  42.50 USD
+  无周期重置
+-- option 7
+  Claude Platform 赠送余额                  12.50 USD
+  无周期重置
+-- option 8
+  Claude Platform 总余额                    55.00 USD
+  无周期重置
+-- option 9
+▌● 正常                    FICTIONAL DEMO · Codex    
+  成功 12:00 (刚刚) · 尝试 12:00                     
+  ⓘ Fictional synthetic demonstration; not live 
+  account data.
+-- option 10
+  Codex weekly (7d)                      已用 24%    
+  █░░░░░░░  剩余 76%    4天后 · 周日 12:00
+-- option 11
+  Codex 5h                               已用 12.5%  
+  █░░░░░░░  剩余 87.5%  3小时后 · 今天 15:00
+-- option 12
+  Codex credits 余额                   137.50 credits
+-- option 13
+▌● 正常                    FICTIONAL DEMO · Grok     
+  成功 12:00 (刚刚) · 尝试 12:00                     
+  ⓘ Fictional synthetic demonstration; not live 
+  account data.
+-- option 14
+  Grok 共享池                            已用 45%    
+  ███░░░░░  剩余 55%    1天后 · 明天 12:00
+-- option 15
+  ├ GrokBuild                            已用 30%    
+  │ ██░░░░░░              
+-- option 16
+  └ GrokChat                             已用 15%    
+    █░░░░░░░              
+-- option 17
+▌● 正常                                              
+  FICTIONAL DEMO · OpenAI Platform                   
+  成功 12:00 (刚刚) · 尝试 12:00                     
+  ⓘ Fictional synthetic demonstration; not live 
+  account data.
+-- option 18
+  OpenAI 可用余额                            4.90 USD
+  无周期重置
+      已舍入到分
+-- option 19
+  OpenAI 付费余额                            3.07 USD
+  无周期重置
+== details
+-- 00000000-0000-4000-8000-000000000001 claude.subscription.five_hour
+FICTIONAL DEMO · Claude · Claude 5h 用量
+  已用 37.5% 剩余 62.5% [###-------]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-28 14:00:00 UTC · 0天 02:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-28T14:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000001 claude.subscription.weekly
+FICTIONAL DEMO · Claude · Claude 每周用量
+  已用 62.25% 剩余 37.75% [######----]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-31 12:00:00 UTC · 3天 00:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-31T12:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000001 claude.subscription.fable_weekly
+FICTIONAL DEMO · Claude · Claude Fable 每周用量
+  已用 110.25% 剩余 0% [##########]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-31 12:00:00 UTC · 3天 00:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-31T12:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000001 claude.subscription.credit_balance
+FICTIONAL DEMO · Claude · Claude credits 余额
+  25.00 USD
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Reconnect using Claude Code login with user:profile scope, then retry. A missing user:profile scope requires signing in again; an API key does not enable quotas. For prepaid credits, edit the account, explicitly Discover the organization and select it.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: 00000000-0000-4000-8000-00000000c0de
+-- 00000000-0000-4000-8000-000000000002 claude.platform.purchased_balance
+FICTIONAL DEMO · Console · Claude Platform 购买余额
+  42.50 USD
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Replace the Console session, explicitly Discover organizations and select one. API keys do not enable prepaid balance reads.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: fictional-demo-organization
+
+赠款 / grant purchased: Fictional purchased grant / — / —
+  授予 50.00 USD · 剩余 42.50 USD
+  到期 — · UTC —
+
+赠款 / grant promotional: Fictional promotional grant / — / —
+  授予 20.00 USD · 剩余 12.50 USD
+  到期 2026-11-04 12:00:00 UTC · UTC 2026-11-04T12:00:00+00:00
+-- 00000000-0000-4000-8000-000000000002 claude.platform.promotional_balance
+FICTIONAL DEMO · Console · Claude Platform 赠送余额
+  12.50 USD
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Replace the Console session, explicitly Discover organizations and select one. API keys do not enable prepaid balance reads.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: fictional-demo-organization
+
+赠款 / grant purchased: Fictional purchased grant / — / —
+  授予 50.00 USD · 剩余 42.50 USD
+  到期 — · UTC —
+
+赠款 / grant promotional: Fictional promotional grant / — / —
+  授予 20.00 USD · 剩余 12.50 USD
+  到期 2026-11-04 12:00:00 UTC · UTC 2026-11-04T12:00:00+00:00
+-- 00000000-0000-4000-8000-000000000002 claude.platform.total_balance
+FICTIONAL DEMO · Console · Claude Platform 总余额
+  55.00 USD
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Replace the Console session, explicitly Discover organizations and select one. API keys do not enable prepaid balance reads.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: fictional-demo-organization
+
+赠款 / grant purchased: Fictional purchased grant / — / —
+  授予 50.00 USD · 剩余 42.50 USD
+  到期 — · UTC —
+
+赠款 / grant promotional: Fictional promotional grant / — / —
+  授予 20.00 USD · 剩余 12.50 USD
+  到期 2026-11-04 12:00:00 UTC · UTC 2026-11-04T12:00:00+00:00
+-- 00000000-0000-4000-8000-000000000003 codex.subscription.weekly
+FICTIONAL DEMO · Codex · Codex weekly (7d)
+  已用 24% 剩余 76% [##--------]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-11-01 12:00:00 UTC · 4天 00:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Run codex login with file-backed credential storage, then select default or auth.json. CODEX_HOME/auth.json (otherwise ~/.codex/auth.json) is read only; API keys, manual bearers and keyring-only Codex login are unsupported. Reconnect after signing in again.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-11-01T12:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000003 codex.subscription.five_hour
+FICTIONAL DEMO · Codex · Codex 5h
+  已用 12.5% 剩余 87.5% [#---------]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-28 15:00:00 UTC · 0天 03:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Run codex login with file-backed credential storage, then select default or auth.json. CODEX_HOME/auth.json (otherwise ~/.codex/auth.json) is read only; API keys, manual bearers and keyring-only Codex login are unsupported. Reconnect after signing in again.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-28T15:00:00+00:00
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000003 codex.subscription.credits
+FICTIONAL DEMO · Codex · Codex credits 余额
+  137.50 credits
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Run codex login with file-backed credential storage, then select default or auth.json. CODEX_HOME/auth.json (otherwise ~/.codex/auth.json) is read only; API keys, manual bearers and keyring-only Codex login are unsupported. Reconnect after signing in again.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000004 grok.subscription.shared_pool
+FICTIONAL DEMO · Grok · Grok 共享池
+  已用 45% 剩余 55% [####------]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  重置 2026-10-29 12:00:00 UTC · 1天 00:00:00
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Sign in again with Grok, select the intended auth-file scope, then retry. API keys are local storage only.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: 2026-10-29T12:00:00+00:00
+到期 UTC: —
+属于共享池 fictional-grok-pool
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000004 grok.product.build
+FICTIONAL DEMO · Grok · GrokBuild
+  已用 30% [###-------]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Sign in again with Grok, select the intended auth-file scope, then retry. API keys are local storage only.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+属于共享池 fictional-grok-pool
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000004 grok.product.chat
+FICTIONAL DEMO · Grok · GrokChat
+  已用 15% [#---------]
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Sign in again with Grok, select the intended auth-file scope, then retry. API keys are local storage only.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+属于共享池 fictional-grok-pool
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+-- 00000000-0000-4000-8000-000000000005 openai.platform.available_balance
+FICTIONAL DEMO · OpenAI Platform · OpenAI 可用余额
+  4.90 USD
+  正常 (ok)
+  已舍入到分
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Sign in at platform.openai.com, copy a new dashboard session key, then edit this account and paste it. Session keys expire within days and are never refreshed here. Enter the organization ID (org-...) from the organization settings. API keys (sk-...) do not work.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+精确金额 / exact: 4.8999999999999995 USD
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: org-FictionalDemo0001
+-- 00000000-0000-4000-8000-000000000005 openai.platform.paid_available_balance
+FICTIONAL DEMO · OpenAI Platform · OpenAI 付费余额
+  3.07 USD
+  正常 (ok)
+  Fictional synthetic demonstration; not live account data.
+  成功 / fresh 2026-10-28 12:00:00 UTC · 尝试 / attempt 2026-10-28 12:00:00 UTC
+
+Sign in at platform.openai.com, copy a new dashboard session key, then edit this account and paste it. Session keys expire within days and are never refreshed here. Enter the organization ID (org-...) from the organization settings. API keys (sk-...) do not work.
+来源 / provenance: offline_demo
+契约: synthetic-demo-v1
+版本敏感: False
+重置 UTC: —
+到期 UTC: —
+精确金额 / exact: 3.07 USD
+成功 UTC: 2026-10-28T12:00:00+00:00
+尝试 UTC: 2026-10-28T12:00:00+00:00
+重试 UTC: —
+组织: org-FictionalDemo0001

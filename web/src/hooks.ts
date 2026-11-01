@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, type UsageClient } from "./api";
-import type { Dashboard } from "./types";
+import { ApiError, apiErrorText, type UsageClient } from "./api";
+import type { Dashboard, Lang } from "./types";
+import { UI } from "./i18n/ui";
 import { parseTime } from "./format";
 import { displayDashboard } from "./semantics";
 
@@ -44,19 +45,32 @@ export function endsSession(error: ApiError): boolean {
   return error.kind === "unauthorized" || error.kind === "rate_limited";
 }
 
+/**
+ * Why the Login page shows a notice: a revoked token, an unreachable API, or an
+ * API error. It is a descriptor, so the text follows a later language switch.
+ */
+export type NoticeReason = "revoked" | "unreachable" | ApiError;
+
 export interface SignOutNotice {
-  message: string;
+  reason: NoticeReason;
   /** Client time before which connecting again is disabled (429 only). */
   retryAt: number | null;
 }
 
 /** The Login notice after a session ends; null for a user-initiated sign-out. */
 export function signOutNotice(reason: ApiError | undefined, now: number = Date.now()): SignOutNotice | null {
-  if (reason?.kind === "unauthorized") return { message: "令牌已失效或被撤销，请重新输入。", retryAt: null };
+  if (reason?.kind === "unauthorized") return { reason: "revoked", retryAt: null };
   if (reason?.kind === "rate_limited") {
-    return { message: reason.message, retryAt: now + (reason.retryAfter ?? DEFAULT_RETRY_AFTER) * 1000 };
+    return { reason, retryAt: now + (reason.retryAfter ?? DEFAULT_RETRY_AFTER) * 1000 };
   }
   return null;
+}
+
+/** A notice or error reason's display text in `lang`. */
+export function reasonText(reason: NoticeReason, lang: Lang = "zh"): string {
+  if (reason === "revoked") return UI[lang].signedOut;
+  if (reason === "unreachable") return UI[lang].cannotConnect;
+  return apiErrorText(reason, lang);
 }
 
 /**

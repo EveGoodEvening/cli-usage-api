@@ -20,8 +20,14 @@ from cli_usage_api.domain import (
     ResolvedCredential,
     SourceKind,
 )
+from cli_usage_api.i18n import render
 from cli_usage_api.providers.grok import GrokProvider
 from cli_usage_api.transport import Transport
+
+
+def zh(text):
+    return render(text, "zh")
+
 
 NOW = datetime(2026, 10, 28, 12, tzinfo=UTC)
 ACCOUNT = Account(
@@ -90,15 +96,16 @@ async def test_fixture_exact_single_read(payload):
     assert pool.quota.used_percent == Decimal("42.5")
     assert pool.quota.remaining_percent == Decimal("57.5")
     assert pool.quota.limit_count is pool.quota.used_count is None
-    assert "weekly" in pool.detail
-    assert "Synthetic plan" in pool.detail
+    assert "weekly" in zh(pool.detail)
+    assert "Synthetic plan" in zh(pool.detail)
     assert all(row.reset_at == RESET for row in snapshot.metrics)
-    assert build.detail == chat.detail == "占共享池额度。"
+    assert zh(build.detail) == zh(chat.detail) == "占共享池额度。"
+    assert render(build.detail, "en") == "Counts against the shared pool."
     assert build.share_percent == Decimal("32.5") and chat.share_percent == Decimal(10)
     assert pool.share_percent is None
     for row in (build, chat):
         assert row.shared_pool_id == pool.id
-        assert row.detail == "占共享池额度。"
+        assert zh(row.detail) == "占共享池额度。"
 
 
 @pytest.mark.parametrize("kind", [CredentialKind.MANUAL_BEARER, CredentialKind.GROK_AUTH_FILE])
@@ -187,7 +194,7 @@ async def test_only_boolean_true_proves_unified_semantics(payload, value):
     assert all(row.quota is None for row in snapshot.metrics)
     assert all(row.shared_pool_id is None and row.reset_at is None for row in snapshot.metrics)
     assert snapshot.metrics[0].share_percent == Decimal("42.5")
-    assert "与共享池关系未知" in snapshot.metrics[0].detail
+    assert "与共享池关系未知" in zh(snapshot.metrics[0].detail)
     # The aggregate is reported consumption only, never a derived remaining.
     assert snapshot.metrics[0].share_percent == Decimal("42.5")
     assert all(row.share_percent is not None for row in snapshot.metrics[1:])
@@ -293,8 +300,12 @@ async def test_unknown_products_retained_sanitized_and_informational(payload):
     assert len(snapshot.metrics) == 4
     extra = snapshot.metrics[3]
     assert extra.id.startswith("grok.product.other.")
-    assert "Other" in extra.label
-    assert "\u001b" not in extra.label and "[" not in extra.label and "\n" not in extra.label
+    assert "Other" in zh(extra.label)
+    assert (
+        "\u001b" not in zh(extra.label)
+        and "[" not in zh(extra.label)
+        and "\n" not in zh(extra.label)
+    )
     assert extra.share_percent == Decimal("7.5")
     assert extra.shared_pool_id == snapshot.metrics[0].id
     assert extra.quota is None
@@ -310,7 +321,7 @@ async def test_period_type_does_not_infer_plan_or_quota(payload, period_type):
     provider, _ = provider_for(payload)
     snapshot = await provider.fetch(ACCOUNT, CREDENTIAL, NOW)
     expected = "monthly" if period_type == "USAGE_PERIOD_TYPE_MONTHLY" else "period"
-    assert f"周期 {expected}。" in snapshot.metrics[0].detail
+    assert f"周期 {expected}。" in zh(snapshot.metrics[0].detail)
     assert snapshot.metrics[0].reset_at == RESET
 
 
@@ -462,7 +473,7 @@ async def test_plan_metadata_sanitized_not_assumed_quota(payload):
     config["subscription_tier"] = "\u001b[31m[Unknown plan]\n"
     provider, _ = provider_for(payload)
     snapshot = await provider.fetch(ACCOUNT, CREDENTIAL, NOW)
-    detail = snapshot.metrics[0].detail
+    detail = zh(snapshot.metrics[0].detail)
     assert "方案 Unknown plan" in detail and "quota" not in detail
     assert "\u001b" not in detail and "[" not in detail and "\n" not in detail
     assert snapshot.metrics[0].quota.limit_count is None
@@ -488,7 +499,7 @@ async def test_no_current_period_can_use_explicit_fallback(payload):
     snapshot = await provider.fetch(ACCOUNT, CREDENTIAL, NOW)
     assert snapshot.fetch_state == FetchState.OK
     assert all(row.reset_at == RESET for row in snapshot.metrics)
-    assert "周期 period。" in snapshot.metrics[0].detail
+    assert "周期 period。" in zh(snapshot.metrics[0].detail)
 
 
 async def test_empty_array_does_not_prove_build_chat_zero(payload):
@@ -517,7 +528,7 @@ async def test_unknown_product_hostile_identifier_remains_visible(payload, name)
     provider, _ = provider_for(payload)
     snapshot = await provider.fetch(ACCOUNT, CREDENTIAL, NOW)
     assert snapshot.fetch_state == FetchState.OK
-    assert snapshot.metrics[3].label
+    assert zh(snapshot.metrics[3].label)
     assert snapshot.metrics[3].id.startswith("grok.product.other.")
 
 

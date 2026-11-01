@@ -1,19 +1,38 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { ApiError, READ_ONLY, type UsageClient } from "../api";
-import { STORAGE_LABELS, KIND_LABELS, providerName } from "../accountForm";
+import { ApiError, READ_ONLY, apiErrorText, type UsageClient } from "../api";
+import { kindLabel, providerName } from "../accountForm";
 import { endsSession } from "../hooks";
+import { useI18n } from "../i18n";
+import { UI, type UiText } from "../i18n/ui";
 import { dropIndex, isMoveKey, keyMove, move, positionLabel, reconcilePending, sameOrder } from "../reorder";
-import type { AccountConfig, AccountList, Capabilities, MutationResult } from "../types";
-import { AccountForm, WARNING_MESSAGES } from "./AccountForm";
+import type { AccountConfig, AccountList, Capabilities, Lang, MutationResult, MutationWarning } from "../types";
+import { AccountForm } from "./AccountForm";
 import { GripIcon } from "./icons";
 
-export const READ_ONLY_BANNER = "服务器为只读模式（--read-only 或演示），只能查看账号。";
-export const LOST_SESSION_NOTE = "会话凭据已丢失（服务器重启过）· 编辑以重新输入";
-export const DELETE_CONFIRM =
-  "删除该账号以及本工具保存的密钥？外部登录文件不会被删除，也不会撤销远端登录会话。";
-export const RECONNECT_NOTE = "已请求重新连接；仍遵守刷新间隔与限流重试期限。";
-export const OUT_OF_PROCESS_NOTE =
-  "在服务器上用 usage accounts 做的修改，会在下一次网页修改或重启 usage api serve 后生效。";
+// zh texts, kept for callers and tests that name them (UI.<lang> has every language).
+export const READ_ONLY_BANNER = UI.zh.readOnlyBanner;
+export const LOST_SESSION_NOTE = UI.zh.lostSessionNote;
+export const DELETE_CONFIRM = UI.zh.deleteConfirm;
+export const RECONNECT_NOTE = UI.zh.reconnectNote;
+export const OUT_OF_PROCESS_NOTE = UI.zh.outOfProcessNote;
+
+type Done = "doneDisabled" | "doneEnabled" | "doneDeleted" | "doneSaved" | "doneAdded" | "reconnectNote";
+
+/** A panel notice as a descriptor, so its text follows a language switch. */
+type Notice =
+  | { kind: "done"; done: Done }
+  | { kind: "warning"; warning: MutationWarning; done: Done }
+  | { kind: "error"; error: ApiError };
+
+function noticeText(notice: Notice, ui: UiText, lang: Lang): string {
+  if (notice.kind === "error") return apiErrorText(notice.error, lang);
+  if (notice.kind === "warning") return ui.warnings[notice.warning] ?? ui[notice.done];
+  return ui[notice.done];
+}
+
+function noticeTone(notice: Notice): "info" | "warn" | "error" {
+  return notice.kind === "done" ? "info" : notice.kind === "warning" ? "warn" : "error";
+}
 
 /** Edge autoscroll zone and step while dragging. */
 const EDGE = 48;
@@ -65,6 +84,7 @@ export function AccountsPanel({
   initial = null,
   initialForm = null,
 }: AccountsPanelProps) {
+  const { lang, ui } = useI18n();
   const [list, setList] = useState<AccountConfig[] | null>(initial?.accounts ?? null);
   const [caps, setCaps] = useState<Capabilities>(initial?.capabilities ?? capabilities);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
@@ -72,7 +92,7 @@ export function AccountsPanel({
   const [order, setOrder] = useState<string[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [rowBusy, setRowBusy] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; tone: "info" | "warn" | "error" } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [announce, setAnnounce] = useState("");
   const [form, setForm] = useState<FormState>(initialForm ?? (startCreate ? { mode: "create" } : null));
   const [formDirty, setFormDirty] = useState(false);
@@ -173,22 +193,18 @@ export function AccountsPanel({
         setForm(null);
       }
       if (failure.code === "not_found") setForm(null);
-      setNotice({ text: failure.message, tone: "error" });
+      setNotice({ kind: "error", error: failure });
       if (failure.kind === "conflict" || failure.code === "not_found") void load();
     },
     [adoptCaps, load, onLogout],
   );
 
   const succeeded = useCallback(
-    (result: MutationResult, text: string) => {
+    (result: MutationResult, done: Done) => {
       // A load started before this mutation's response returns an older list: drop it.
       loadSeq.current += 1;
       adopt(result.accounts, result.capabilities);
-      setNotice(
-        result.warning
-          ? { text: WARNING_MESSAGES[result.warning] ?? text, tone: "warn" }
-          : { text, tone: "info" },
-      );
+      setNotice(result.warning ? { kind: "warning", warning: result.warning, done } : { kind: "done", done });
       onChanged();
     },
     [adopt, onChanged],
@@ -225,11 +241,11 @@ export function AccountsPanel({
         setSaving(false);
         setOrder(null);
         cancelDrag();
-        setAnnounce("排序未保存，已恢复");
+        setAnnounce(ui.orderNotSaved);
         handle(caught instanceof ApiError ? caught : new ApiError("network"));
       }
     },
-    [client, adoptCaps, cancelDrag, handle, onChanged],
+    [client, adoptCaps, cancelDrag, handle, onChanged, ui],
   );
 
   const commitOrder = useCallback(
@@ -237,11 +253,11 @@ export function AccountsPanel({
       setOrder(next);
       orderRef.current = next;
       const index = next.indexOf(movedId);
-      setAnnounce(`已移动到${positionLabel(index, next.length)}`);
+      setAnnounce(ui.movedTo(positionLabel(index, next.length, lang)));
       if (inflight.current) pending.current = next;
       else void send(next);
     },
-    [send],
+    [send, ui, lang],
   );
 
   // Keyboard moves keep focus on the moved row's grip.
@@ -332,7 +348,7 @@ export function AccountsPanel({
   const onGripCancel = () => {
     if (!dragRef.current) return;
     cancelDrag();
-    setAnnounce("排序未保存，已恢复");
+    setAnnounce(ui.orderNotSaved);
   };
 
   // ------------------------------------------------------------- row actions
@@ -352,20 +368,20 @@ export function AccountsPanel({
   const toggle = (account: AccountConfig) =>
     run(async () => {
       const result = await client.updateAccount(account.id, account.revision ?? "", { enabled: !account.enabled });
-      succeeded(result, account.enabled ? "已停用。" : "已启用。");
+      succeeded(result, account.enabled ? "doneDisabled" : "doneEnabled");
     });
 
   const reconnect = (account: AccountConfig) =>
     run(async () => {
       await client.reconnectAccount(account.id);
-      setNotice({ text: RECONNECT_NOTE, tone: "info" });
+      setNotice({ kind: "done", done: "reconnectNote" });
     });
 
   const remove = (account: AccountConfig) =>
     run(async () => {
       setConfirmDelete(null);
       const result = await client.removeAccount(account.id, account.revision ?? "");
-      succeeded(result, "已删除。");
+      succeeded(result, "doneDeleted");
     });
 
   // ---------------------------------------------------- Escape, innermost first
@@ -415,7 +431,7 @@ export function AccountsPanel({
         onSaved={(result) => {
           setForm(null);
           setFormDirty(false);
-          succeeded(result, editing ? "已保存。" : "已添加账号。");
+          succeeded(result, editing ? "doneSaved" : "doneAdded");
         }}
         onCancel={() => {
           setForm(null);
@@ -434,15 +450,15 @@ export function AccountsPanel({
     content = loadError ? (
       <div className="board-empty">
         <p>
-          {loadError.message}
+          {apiErrorText(loadError, lang)}
           <button type="button" className="text-btn" onClick={() => void load()}>
-            重试
+            {ui.retry}
           </button>
         </p>
       </div>
     ) : (
       <div className="board-empty">
-        <p>正在读取…</p>
+        <p>{ui.loading}</p>
       </div>
     );
   } else if (accounts.length === 0) {
@@ -452,7 +468,7 @@ export function AccountsPanel({
       <ul className="acct-list" ref={listRef} aria-describedby={writable ? "acct-order-help" : undefined}>
         {accounts.map((account, index) => {
           const dragging = drag?.id === account.id;
-          const position = positionLabel(index, accounts.length);
+          const position = positionLabel(index, accounts.length, lang);
           return (
             <li
               key={account.id}
@@ -467,7 +483,7 @@ export function AccountsPanel({
                 <button
                   type="button"
                   className="acct__grip"
-                  aria-label={`移动 ${account.label}，${position}`}
+                  aria-label={ui.moveAria(account.label, position)}
                   aria-disabled={rowBusy || undefined}
                   ref={(el) => {
                     if (el) grips.current.set(account.id, el);
@@ -490,7 +506,7 @@ export function AccountsPanel({
                 <div className="acct__actions">
                   {confirmDelete === account.id ? (
                     <div className="acct__confirm" role="alert">
-                      <p>{DELETE_CONFIRM}</p>
+                      <p>{ui.deleteConfirm}</p>
                       <p>
                         <button
                           type="button"
@@ -498,40 +514,40 @@ export function AccountsPanel({
                           aria-disabled={locked || undefined}
                           onClick={() => void remove(account)}
                         >
-                          确认删除
+                          {ui.confirmDelete}
                         </button>
                         <button type="button" className="text-btn" onClick={() => setConfirmDelete(null)}>
-                          取消
+                          {ui.cancel}
                         </button>
                       </p>
                     </div>
                   ) : (
                     <>
                       <ActionButton locked={locked} onClick={() => setForm({ mode: "edit", id: account.id })}>
-                        编辑
+                        {ui.edit}
                       </ActionButton>
                       <ActionButton locked={locked} onClick={() => void toggle(account)}>
-                        {account.enabled ? "停用" : "启用"}
+                        {account.enabled ? ui.disable : ui.enable}
                       </ActionButton>
                       <ActionButton locked={locked} onClick={() => void reconnect(account)}>
-                        重新连接
+                        {ui.reconnect}
                       </ActionButton>
                       <ActionButton locked={locked} danger onClick={() => setConfirmDelete(account.id)}>
-                        删除
+                        {ui.remove}
                       </ActionButton>
                       <details className="acct__more">
-                        <summary aria-label={`更多操作：${account.label}`}>移动</summary>
+                        <summary aria-label={ui.moreActions(account.label)}>{ui.move}</summary>
                         <ActionButton
                           locked={rowBusy || index === 0}
                           onClick={() => keyboardMove(account.id, "ArrowUp")}
                         >
-                          上移
+                          {ui.moveUp}
                         </ActionButton>
                         <ActionButton
                           locked={rowBusy || index === accounts.length - 1}
                           onClick={() => keyboardMove(account.id, "ArrowDown")}
                         >
-                          下移
+                          {ui.moveDown}
                         </ActionButton>
                       </details>
                     </>
@@ -552,7 +568,7 @@ export function AccountsPanel({
     <section className="accounts" aria-labelledby="accounts-title">
       <header className="accounts__head">
         <h1 className="accounts__title" id="accounts-title">
-          账号管理
+          {ui.panelTitle}
         </h1>
         <span className="header__spacer" />
         {writable && !formOpen && list !== null && list.length > 0 ? (
@@ -564,27 +580,32 @@ export function AccountsPanel({
               if (!locked) setForm({ mode: "create" });
             }}
           >
-            添加账号
+            {ui.addAccount}
           </button>
         ) : null}
         <button type="button" className="text-btn" onClick={onClose}>
-          返回仪表盘
+          {ui.backToDashboard}
         </button>
       </header>
-      {!writable ? <p className="rule-note accounts__banner">{READ_ONLY_BANNER}</p> : null}
+      {!writable ? <p className="rule-note accounts__banner">{ui.readOnlyBanner}</p> : null}
       {writable && !formOpen ? (
         <p className="accounts__help" id="acct-order-help">
-          拖动 ⠿ 或聚焦后按 ↑ ↓ Home End 调整顺序，仪表盘按此顺序显示。{OUT_OF_PROCESS_NOTE}
+          {ui.reorderHelp}
+          {ui.sentenceGap}
+          {ui.outOfProcessNote}
         </p>
       ) : null}
       {saving || (order !== null && !drag) ? (
         <p className="accounts__saving" role="status">
-          正在保存排序…
+          {ui.savingOrder}
         </p>
       ) : null}
       {notice ? (
-        <p className={`accounts__notice${notice.tone === "info" ? "" : ` is-${notice.tone}`}`} role="status">
-          {notice.text}
+        <p
+          className={`accounts__notice${noticeTone(notice) === "info" ? "" : ` is-${noticeTone(notice)}`}`}
+          role="status"
+        >
+          {noticeText(notice, ui, lang)}
         </p>
       ) : null}
       <p className="visually-hidden" aria-live="polite">
@@ -626,41 +647,47 @@ function ActionButton({
 }
 
 export function AccountSummary({ account }: { account: AccountConfig }) {
-  const kind = account.credential_kind ? KIND_LABELS[account.credential_kind] : null;
+  const { lang, ui } = useI18n();
+  const kind = account.credential_kind ? kindLabel(account.credential_kind, lang) : null;
   return (
     <div className="acct__main">
       <p className="acct__label">{account.label}</p>
       <p className="acct__meta">
-        <span>{providerName(account.provider)}</span>
+        <span>{providerName(account.provider, lang)}</span>
         <span className="acct__badge" title={kind ?? undefined}>
-          {STORAGE_LABELS[account.storage]}
+          {ui.storageLabels[account.storage]}
         </span>
         {account.provider === "claude_subscription" && account.organization_selected ? (
-          <span>读取 credits 余额</span>
+          <span>{ui.readCredits}</span>
         ) : null}
-        <span className={account.enabled ? undefined : "is-warn"}>{account.enabled ? "已启用" : "已停用"}</span>
+        <span className={account.enabled ? undefined : "is-warn"}>
+          {account.enabled ? ui.badgeEnabled : ui.badgeDisabled}
+        </span>
         <span>
-          每 <span className="num">{account.effective_poll_interval_seconds}</span> 秒
+          {ui.everyBefore}
+          <span className="num">{account.effective_poll_interval_seconds}</span>
+          {ui.everyAfter}
         </span>
       </p>
-      {account.session_available === false ? <p className="acct__lost is-warn">{LOST_SESSION_NOTE}</p> : null}
+      {account.session_available === false ? <p className="acct__lost is-warn">{ui.lostSessionNote}</p> : null}
     </div>
   );
 }
 
 export function EmptyAccounts({ writable, onCreate }: { writable: boolean; onCreate: () => void }) {
+  const { ui } = useI18n();
   return writable ? (
     <div className="board-empty">
       <p>
         <button type="button" className="button button--inline" onClick={onCreate}>
-          添加账号
+          {ui.addAccount}
         </button>
       </p>
-      <p>也可以在服务器上运行 usage accounts add（之后需重启 usage api serve，或在网页中做任意修改后生效）。</p>
+      <p>{ui.emptyWithAdd}</p>
     </div>
   ) : (
     <div className="board-empty">
-      <p>服务器还没有配置账号。在服务器上运行 usage accounts add，然后重启 usage api serve。</p>
+      <p>{ui.emptyNoAccounts}</p>
     </div>
   );
 }

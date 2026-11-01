@@ -27,8 +27,15 @@ from cli_usage_api.domain import (
     ProviderId,
     Snapshot,
     SourceKind,
+    metric_label_msg,
 )
+from cli_usage_api.i18n import render
 from cli_usage_api.scheduler import freshness
+
+
+def zh(text):
+    return render(text, "zh")
+
 
 UNKNOWN_ALL_STATES = {
     FetchState.AUTH_REQUIRED,
@@ -130,7 +137,8 @@ async def test_packaged_fixture_fictional_identity_and_required_rows(scenario):
             # Parse-only Claude extra usage never gets a demo row (user request).
             assert MetricId.CLAUDE_EXTRA_USAGE not in metric_ids
             assert all(row.source.kind == SourceKind.OFFLINE_DEMO for row in snapshot.metrics)
-            assert all("SYNTHETIC" in row.label for row in snapshot.metrics)
+            # Labels are catalog labels; provenance is the source kind and detail.
+            assert all(row.label == metric_label_msg(row.id) for row in snapshot.metrics)
             assert snapshot.attempted_at == DEMO_NOW
             assert Snapshot.from_dict(snapshot.to_dict()) == snapshot
     finally:
@@ -159,21 +167,21 @@ async def test_healthy_values_balances_grants_and_fictional_codex_windows():
         assert all(row.reset_at is None for row in console.metrics)
         weekly = rows[MetricId.CODEX_WEEKLY]
         five_hour = rows[MetricId.CODEX_FIVE_HOUR]
-        assert weekly.label == "Codex weekly (7d) · SYNTHETIC"
+        assert zh(weekly.label) == "Codex weekly (7d)"
         assert weekly.quota.used_percent == Decimal(24)
         assert weekly.reset_at == DEMO_NOW + timedelta(days=4)
-        assert five_hour.label == "Codex 5h · SYNTHETIC"
+        assert zh(five_hour.label) == "Codex 5h"
         assert five_hour.quota.used_percent == Decimal("12.5")
         assert five_hour.reset_at == DEMO_NOW + timedelta(hours=3)
         for row in (weekly, five_hour):
             assert row.source.kind == SourceKind.OFFLINE_DEMO
-            assert row.detail == "Fictional synthetic demonstration; not live account data."
+            assert zh(row.detail) == "Fictional synthetic demonstration; not live account data."
         credits = rows[MetricId.CODEX_CREDITS]
-        assert credits.label == "Codex credits 余额 · SYNTHETIC"
+        assert zh(credits.label) == "Codex credits 余额"
         assert credits.credits == Decimal("137.5")
         assert str(credits.credits) == "137.5"
         assert credits.source.kind == SourceKind.OFFLINE_DEMO
-        assert credits.detail == "Fictional synthetic demonstration; not live account data."
+        assert zh(credits.detail) == "Fictional synthetic demonstration; not live account data."
         # Credits are a non-currency balance: never a quota, money, spend or reset.
         assert credits.quota is None and credits.balance is None
         assert credits.spent is None and credits.spend_limit is None
@@ -181,13 +189,13 @@ async def test_healthy_values_balances_grants_and_fictional_codex_windows():
         assert credits.reset_at is None
         # Claude prepaid credits: an ordinary Money balance, distinct from Console.
         claude_credit = rows[MetricId.CLAUDE_CREDIT_BALANCE]
-        assert claude_credit.label == "Claude credits 余额 · SYNTHETIC"
+        assert zh(claude_credit.label) == "Claude credits 余额"
         assert claude_credit.balance.minor == 2500
         assert claude_credit.balance.currency == "USD"
         assert claude_credit.balance.exponent == 2
         assert claude_credit.quota is None and claude_credit.exact_balance is None
         assert claude_credit.reset_at is None
-        assert claude_credit.detail == SYNTHETIC
+        assert zh(claude_credit.detail) == SYNTHETIC
         # Shown under the Claude subscription account, after its required rows.
         assert published[0].metrics[-1] == claude_credit
         # OpenAI Platform: any-scale exact money that keeps its float noise in data.
@@ -196,8 +204,8 @@ async def test_healthy_values_balances_grants_and_fictional_codex_windows():
         assert openai.organization_id == source.accounts[4].organization_id
         available = rows[MetricId.OPENAI_AVAILABLE_BALANCE]
         paid = rows[MetricId.OPENAI_PAID_AVAILABLE_BALANCE]
-        assert available.label == "OpenAI 可用余额 · SYNTHETIC"
-        assert paid.label == "OpenAI 付费余额 · SYNTHETIC"
+        assert zh(available.label) == "OpenAI 可用余额"
+        assert zh(paid.label) == "OpenAI 付费余额"
         assert str(available.exact_balance.amount) == "4.8999999999999995"
         assert available.exact_balance.currency == "USD"
         assert available.exact_balance.rounded_to_cents() == (Decimal("4.90"), True)
@@ -207,7 +215,7 @@ async def test_healthy_values_balances_grants_and_fictional_codex_windows():
         for row in (available, paid):
             assert row.state == MetricState.READY
             assert row.source.kind == SourceKind.OFFLINE_DEMO
-            assert row.detail == SYNTHETIC
+            assert zh(row.detail) == SYNTHETIC
             assert row.balance is None and row.quota is None and row.credits is None
             assert row.reset_at is None
         assert openai.grants == ()
@@ -221,7 +229,7 @@ async def test_healthy_values_balances_grants_and_fictional_codex_windows():
         assert pool.share_percent is None
         for metric_id in (MetricId.GROK_SHARED_POOL, MetricId.GROK_BUILD, MetricId.GROK_CHAT):
             # Uniform synthetic provenance, hoisted to the header like other cards.
-            assert rows[metric_id].detail == (
+            assert zh(rows[metric_id].detail) == (
                 "Fictional synthetic demonstration; not live account data."
             )
         for product in (MetricId.GROK_BUILD, MetricId.GROK_CHAT):
@@ -247,12 +255,8 @@ async def test_codex_fixture_preserves_required_weekly_and_optional_extras(
         del metrics[1:]
     elif inventory == "extra_duration":
         metrics.append(
-            {
-                "id": "codex.subscription.window.300",
-                "label": "Codex 300s · SYNTHETIC",
-                "used_percent": "8",
-                "reset_offset": 120,
-            }
+            # A fixture ID without a catalog label is rejected (no fixture labels).
+            {"id": "codex.subscription.window.300", "used_percent": "8", "reset_offset": 120}
         )
     elif inventory == "missing_weekly":
         metrics.pop(0)
@@ -267,6 +271,9 @@ async def test_codex_fixture_preserves_required_weekly_and_optional_extras(
     try:
         if inventory in {"missing_weekly", "duplicate"}:
             with pytest.raises(ValueError, match="required metrics first, then unique extras"):
+                await source.start()
+        elif inventory == "extra_duration":
+            with pytest.raises(ValueError, match="catalog labels"):
                 await source.start()
         else:
             await source.start()
@@ -316,7 +323,7 @@ async def test_errors_cover_failures_partial_unknowns_and_stale_last_known():
             assert snapshot.retry_at > source.clock.now()
             status = freshness(snapshot, source.clock.now())
             assert status.stale and status.last_known
-            assert all("LAST KNOWN" in row.detail for row in snapshot.metrics)
+            assert all("LAST KNOWN" in zh(row.detail) for row in snapshot.metrics)
         partials = [item for item in published if item.fetch_state == FetchState.PARTIAL]
         assert len(partials) == 3
         unknown = {
@@ -337,7 +344,7 @@ async def test_errors_cover_failures_partial_unknowns_and_stale_last_known():
                 if row.state == MetricState.UNKNOWN:
                     assert row.quota is None and row.balance is None
                     assert row.reset_at is None
-                    assert "current value unknown, never zero" in row.detail
+                    assert "current value unknown, never zero" in zh(row.detail)
     finally:
         await source.stop()
 
@@ -584,7 +591,7 @@ async def test_unknown_codex_credits_clear_amount_and_unlimited(tmp_path, monkey
     (row,) = await _codex_credits_row("errors")
     assert row.state == MetricState.UNKNOWN
     assert row.credits is None and row.unlimited is False
-    assert "current value unknown, never zero" in row.detail
+    assert "current value unknown, never zero" in zh(row.detail)
 
 
 @pytest.mark.asyncio
@@ -606,7 +613,7 @@ async def test_errors_cover_failed_claude_credits_and_expired_openai_session():
         credit = by_id[MetricId.CLAUDE_CREDIT_BALANCE]
         assert credit.state == MetricState.UNKNOWN
         assert credit.balance is None
-        assert "never zero" in credit.detail
+        assert "never zero" in zh(credit.detail)
         expired = views["FICTIONAL DEMO · OpenAI session expired"]
         assert expired.fetch_state == FetchState.AUTH_REQUIRED
         assert expired.fetched_at is None

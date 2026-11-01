@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { READ_ONLY, type ApiError, type UsageClient } from "../api";
+import { READ_ONLY, apiErrorText, type ApiError, type UsageClient } from "../api";
 import type { ThemeChoice } from "../auth";
 import type { AccountView, Capabilities, ProviderId, SessionInfo } from "../types";
 import { useDashboard, useTick } from "../hooks";
+import { useI18n } from "../i18n";
 import { PROVIDER_ORDER, accountHealth } from "../semantics";
 import { AccountsPanel, EmptyAccounts } from "./AccountsPanel";
 import { Board } from "./Board";
@@ -84,6 +85,7 @@ function needsAttention(view: AccountView): boolean {
 }
 
 export function Shell({ client, session, remembered, theme, onTheme, onLogout }: ShellProps) {
+  const { lang, ui } = useI18n();
   const state = useDashboard(client, onLogout);
   const clientNow = useTick();
   const now = clientNow + state.offsetMs;
@@ -102,7 +104,7 @@ export function Shell({ client, session, remembered, theme, onTheme, onLogout }:
     return count ? [{ provider, count }] : [];
   });
   const attention = all.filter(needsAttention).length;
-  const items = filterItems(all.length, providers, attention);
+  const items = filterItems(all.length, providers, attention, lang);
   // A remembered value that no longer applies falls back to all.
   const present = items.some((item) => item.value === stored);
   const filter: Filter = present ? stored : "all";
@@ -136,15 +138,15 @@ export function Shell({ client, session, remembered, theme, onTheme, onLogout }:
     body = state.error ? (
       <div className="board-empty">
         <p>
-          {state.error.message}
+          {apiErrorText(state.error, lang)}
           <button type="button" className="text-btn" onClick={state.reload}>
-            重试
+            {ui.retry}
           </button>
         </p>
       </div>
     ) : (
       <div className="board-empty">
-        <p>正在读取…</p>
+        <p>{ui.loading}</p>
       </div>
     );
   } else if (all.length === 0) {
@@ -211,7 +213,7 @@ export function Shell({ client, session, remembered, theme, onTheme, onLogout }:
       {mode === "demo" ? <DemoStrip /> : null}
       {state.error && state.data ? (
         <div className="strip strip--error" role="status">
-          <p className="col">读取失败：{state.error.message} · 下面是上一次成功读取的数据</p>
+          <p className="col">{ui.readFailed(apiErrorText(state.error, lang))}</p>
         </div>
       ) : null}
       <main className="col main">

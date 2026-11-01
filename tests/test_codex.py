@@ -22,8 +22,14 @@ from cli_usage_api.domain import (
     Snapshot,
     SourceKind,
 )
+from cli_usage_api.i18n import render
 from cli_usage_api.providers.codex import CodexProvider
 from cli_usage_api.transport import Transport
+
+
+def zh(text):
+    return render(text, "zh")
+
 
 NOW = datetime(2026, 10, 28, 12, tzinfo=UTC)
 RESET = 1793232000
@@ -140,13 +146,37 @@ async def test_arbitrary_main_durations_and_feature_pools_are_distinct_and_sanit
     assert result[MetricId.CODEX_WEEKLY].quota is None
     assert result[pool_id].quota.used_percent == 75
     assert result["codex.subscription.window.300"].quota.used_percent == 1
-    assert result["codex.subscription.window.300"].label == "Codex 5m"
-    assert result["codex.subscription.window.3600"].label == "Codex 1h"
-    assert result[pool_id].label.startswith("Codex ")
-    assert result[pool_id].label.endswith(" (7d)")
-    assert "\x1b" not in result[pool_id].label + (result[pool_id].detail or "")
-    assert "\n" not in result[pool_id].label
+    assert zh(result["codex.subscription.window.300"].label) == "Codex 5m"
+    assert zh(result["codex.subscription.window.3600"].label) == "Codex 1h"
+    assert zh(result[pool_id].label).startswith("Codex ")
+    assert zh(result[pool_id].label).endswith(" (7d)")
+    assert "\x1b" not in zh(result[pool_id].label) + (zh(result[pool_id].detail) or "")
+    assert "\n" not in zh(result[pool_id].label)
     assert len(pool_id) <= 128
+
+
+async def test_named_pool_label_stays_within_the_label_cap():
+    # An 80-character name and a 45-digit duration: the rendered label is still
+    # at most 120 characters, as when labels were sanitized as a whole.
+    seconds = 10**44 + 7
+    provider, _ = provider_for(
+        {
+            "rate_limit": {"primary_window": window()},
+            "additional_rate_limits": [
+                {
+                    "metered_feature": "synthetic-feature",
+                    "limit_name": "N" * 100,
+                    "rate_limit": {"primary_window": window(seconds, 5)},
+                }
+            ],
+        }
+    )
+    snapshot = await provider.fetch(ACCOUNT, CREDENTIAL, NOW)
+    label = next(row.label for row in snapshot.metrics if row.id.endswith(str(seconds)))
+    for lang in ("zh", "en"):
+        text = render(label, lang)
+        assert len(text) <= 120
+        assert text.startswith("Codex NNN") and text.endswith(f" ({seconds}s)")
 
 
 @pytest.mark.parametrize(
@@ -386,7 +416,7 @@ async def test_enforcement_plan_credits_and_review_limits_do_not_fabricate_usage
     assert result[MetricId.CODEX_WEEKLY].state == MetricState.UNKNOWN
     assert result[MetricId.CODEX_WEEKLY].quota is None
     # The response-level reached type is not shown: it names no window.
-    assert "rate_limit_reached" not in (result[MetricId.CODEX_WEEKLY].detail or "")
+    assert "rate_limit_reached" not in (zh(result[MetricId.CODEX_WEEKLY].detail) or "")
     credits = result[MetricId.CODEX_CREDITS]
     assert credits.unlimited is True
     assert credits.credits is None and credits.quota is None
@@ -566,7 +596,7 @@ async def test_distinct_feature_pools_with_same_duration_are_not_summed_or_alias
     for index, (feature, used) in enumerate(zip(features, (20, 30), strict=True)):
         metric_id = f"codex.pool.{hashlib.sha256(feature.encode()).hexdigest()}.window.604800"
         assert result[metric_id].quota.used_percent == used
-        assert result[metric_id].label == f"Codex Synthetic pool {index} (7d)"
+        assert zh(result[metric_id].label) == f"Codex Synthetic pool {index} (7d)"
         assert result[metric_id].detail is None
     assert snapshot.fetch_state == FetchState.OK
 
@@ -612,7 +642,7 @@ async def test_unlimited_credits_win_over_other_fields(has_credits, balance):
     assert row.state == MetricState.READY
     assert row.unlimited is True
     assert row.credits is None and row.quota is None and row.balance is None
-    assert row.label == "Codex credits 余额"
+    assert zh(row.label) == "Codex credits 余额"
     assert snapshot.fetch_state == FetchState.OK
     assert snapshot.diagnostic is None
     rows(snapshot)
@@ -681,7 +711,10 @@ async def test_invalid_or_missing_credit_amount_is_unknown_not_zero(balance, pre
     (row,) = credit_rows(snapshot)
     assert row.state == MetricState.UNKNOWN
     assert row.credits is None and row.unlimited is False
-    assert "数量未知" in row.detail
+    assert "数量未知" in zh(row.detail)
+    assert render(row.detail, "en") == (
+        "Credits are available, but the amount is unknown; missing does not mean zero."
+    )
     assert snapshot.fetch_state == FetchState.OK
     assert snapshot.diagnostic is None
     rows(snapshot)

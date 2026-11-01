@@ -23,6 +23,7 @@ from cli_usage_api.domain import (
     ProviderId,
     ResolvedCredential,
     Snapshot,
+    raw,
 )
 from cli_usage_api.providers.claude import ClaudeProvider
 from cli_usage_api.providers.codex import CodexProvider
@@ -282,7 +283,7 @@ async def test_real_grok_extra_product_mount_details_filter_and_refresh():
         required = list(REQUIRED_METRIC_IDS[grok.provider])
         assert [metric_id for _, metric_id in app.rows[:3]] == required
         extra = app.snapshots[grok.id].metrics[-1]
-        assert extra.label == "Other" and extra.id.startswith("grok.product.other.")
+        assert extra.label == raw("Other") and extra.id.startswith("grok.product.other.")
         assert app.rows[3] == (grok, extra.id)
         assert app.metric_option_count() == 5
         prompt = str(app.listing.get_option_at_index(app.option_index(app.rows[3])).prompt)

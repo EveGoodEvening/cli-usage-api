@@ -2,8 +2,13 @@ import { useState, type FormEvent } from "react";
 import { ApiError, MOCK_ENABLED, createClient, type UsageClient } from "../api";
 import { isPlausibleToken, normalizeBaseUrl, type Credentials } from "../auth";
 import type { SessionInfo } from "../types";
-import { DEFAULT_RETRY_AFTER, useTick, type SignOutNotice } from "../hooks";
+import { DEFAULT_RETRY_AFTER, reasonText, useTick, type NoticeReason, type SignOutNotice } from "../hooks";
+import { useI18n } from "../i18n";
+import { ENDONYMS } from "../i18n/ui";
 import { DemoBadge } from "./Header";
+
+/** A local form check, or the reason connecting failed. */
+type LoginError = "bad_url" | "bad_token" | NoticeReason;
 
 const MOCK_BASE = "http://mock.invalid";
 
@@ -23,11 +28,12 @@ export function Login({
   notice: SignOutNotice | null;
   onSignedIn: (result: SignedIn) => void;
 }) {
+  const { lang, ui, setLang } = useI18n();
   const [baseUrl, setBaseUrl] = useState(initialBaseUrl);
   const [token, setToken] = useState("");
   const [remember, setRemember] = useState(false);
   const [scenario, setScenario] = useState<"healthy" | "errors">("healthy");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoginError | null>(null);
   const [busy, setBusy] = useState(false);
   // While the server rate-limits failed verification, connecting stays disabled.
   const [retryAt, setRetryAt] = useState<number | null>(notice?.retryAt ?? null);
@@ -40,12 +46,12 @@ export function Login({
     setError(null);
     const normalized = MOCK_ENABLED ? `${MOCK_BASE}/${scenario}` : normalizeBaseUrl(baseUrl);
     if (!normalized) {
-      setError("API 地址需要是完整的 http:// 或 https:// 地址，不带查询参数。");
+      setError("bad_url");
       return;
     }
     const trimmed = token.trim();
     if (!isPlausibleToken(trimmed)) {
-      setError("令牌不能为空，也不能包含空格。它通常以 usk_ 开头。");
+      setError("bad_token");
       return;
     }
     setBusy(true);
@@ -59,42 +65,60 @@ export function Login({
       if (caught instanceof ApiError && caught.kind === "rate_limited") {
         setRetryAt(Date.now() + (caught.retryAfter ?? DEFAULT_RETRY_AFTER) * 1000);
       }
-      setError(caught instanceof ApiError ? caught.message : "无法连接 API。");
+      setError(caught instanceof ApiError ? caught : "unreachable");
     } finally {
       setBusy(false);
     }
   }
 
+  const errorText =
+    error === "bad_url" ? ui.badUrl : error === "bad_token" ? ui.badToken : error ? reasonText(error, lang) : null;
+  const other = lang === "zh" ? "en" : "zh";
+
   return (
     <div className="login">
       <form className="login__col" onSubmit={submit} noValidate>
+        {setLang ? (
+          // The dashboard menu does not exist before sign-in: switch here.
+          <p className="login__lang">
+            <button
+              type="button"
+              className="text-btn"
+              lang={other === "zh" ? "zh-CN" : "en"}
+              aria-label={`${ui.languageGroup}: ${ENDONYMS[other]}`}
+              onClick={() => setLang(other)}
+            >
+              {ENDONYMS[other]}
+            </button>
+          </p>
+        ) : null}
         <header className="login__head">
           <h1 className="login__mark">
             CLIUsageAPI
             {MOCK_ENABLED ? <DemoBadge /> : null}
           </h1>
-          <p>查看各账号的额度与余额；服务器允许时也可在网页管理账号。</p>
+          <p>{ui.intro}</p>
         </header>
 
-        {MOCK_ENABLED ? <p className="rule-note">开发模式：内置合成数据，不连服务器。令牌任填；填 invalid 测试失效。</p> : null}
+        {MOCK_ENABLED ? <p className="rule-note">{ui.devNote}</p> : null}
         {notice ? (
           <div className="rule-note rule-note--error">
             {/* Only the static message is live; the per-second countdown sits outside the alert. */}
-            <p role="alert">{notice.message}</p>
-            {waitSeconds > 0 ? <p>{waitSeconds} 秒后才能重新连接。</p> : null}
+            <p role="alert">{reasonText(notice.reason, lang)}</p>
+            {waitSeconds > 0 ? <p>{ui.waitReconnect(waitSeconds)}</p> : null}
           </div>
         ) : null}
 
         {MOCK_ENABLED ? (
           <div className="field">
             <span className="field__label" id="scenario-label">
-              演示场景
+              {ui.scenario}
             </span>
             <div className="segmented segmented--wide" role="radiogroup" aria-labelledby="scenario-label">
               {(
                 [
-                  ["healthy", "正常"],
-                  ["errors", "各种错误"],
+                  ["healthy", ui.scenarioHealthy],
+                  ["errors", ui.scenarioErrors],
                 ] as const
               ).map(([value, label]) => (
                 <label key={value} className={scenario === value ? "is-on" : undefined}>
@@ -112,7 +136,7 @@ export function Login({
           </div>
         ) : (
           <label className="field">
-            <span className="field__label">API 地址</span>
+            <span className="field__label">{ui.apiAddress}</span>
             <input
               type="url"
               inputMode="url"
@@ -127,7 +151,7 @@ export function Login({
         )}
 
         <label className="field">
-          <span className="field__label">API 令牌</span>
+          <span className="field__label">{ui.apiToken}</span>
           <input
             type="password"
             autoComplete="current-password"
@@ -138,25 +162,27 @@ export function Login({
             required
           />
           <small className="field__help">
-            在服务器运行 <code>usage api token create</code> 获取 · 只发送到此地址
+            {ui.tokenHelpBefore}
+            <code>usage api token create</code>
+            {ui.tokenHelpAfter}
           </small>
         </label>
 
         <label className="check">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-          <span>在这台设备上记住</span>
-          <small>{remember ? "保存在本机，直到退出" : "关闭标签页即清除"}</small>
-          <small className="check__note">此令牌可能可以修改服务器上的账号；共享设备上不要记住它。</small>
+          <span>{ui.remember}</span>
+          <small>{remember ? ui.rememberOn : ui.rememberOff}</small>
+          <small className="check__note">{ui.rememberNote}</small>
         </label>
 
-        {error ? (
+        {errorText ? (
           <p className="form-error" role="alert">
-            {error}
+            {errorText}
           </p>
         ) : null}
 
         <button type="submit" className="button" disabled={busy || waitSeconds > 0}>
-          {busy ? "正在验证…" : waitSeconds > 0 ? `请等待 ${waitSeconds} 秒` : "连接"}
+          {busy ? ui.verifying : waitSeconds > 0 ? ui.wait(waitSeconds) : ui.connect}
         </button>
       </form>
     </div>

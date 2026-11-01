@@ -32,6 +32,7 @@ from cli_usage_api.domain import (
     SourceKind,
     SourceRef,
     TransportError,
+    metric_label_msg,
     utc_datetime,
 )
 from cli_usage_api.providers.base import Provider
@@ -335,7 +336,7 @@ class Scheduler:
                 exact_balance=None,
             )
             if key in previous
-            else Metric(key, key, MetricState.UNKNOWN, source)
+            else Metric(key, metric_label_msg(key), MetricState.UNKNOWN, source)
             for key in self._providers[state.account.provider].metric_ids
         )
 

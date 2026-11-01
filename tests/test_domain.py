@@ -47,6 +47,8 @@ from cli_usage_api.domain import (
     validate_credential_binding,
     validate_credential_kind,
 )
+from cli_usage_api.domain import raw as raw_text
+from cli_usage_api.i18n import render
 
 ACCOUNT_ID = "00000000-0000-4000-8000-000000000001"
 NOW = datetime(2026, 10, 28, 12, tzinfo=UTC)
@@ -448,7 +450,7 @@ def test_round_trip_full_snapshot_and_account():
         serialized = dumps(value)
         assert loads(serialized) == value
         assert type(value).from_dict(value.to_dict()) == value
-        assert json.loads(serialized)["schema_version"] == 1
+        assert json.loads(serialized)["schema_version"] == 2
     payload = json.loads(dumps(snapshot()))
     assert payload["value"]["metrics"][0]["quota"]["used_percent"] == "105.2500"
     assert payload["value"]["metrics"][2]["balance"]["minor"] == -17
@@ -509,7 +511,10 @@ def test_display_text_is_sanitized_and_bounded():
     assert sanitize_text(raw) == "boldhello/boldworld"
     assert len(replace(account(), label="a" * 1000).label) == 80
     assert "[" not in replace(snapshot().grants[0], name=raw).name
-    assert "\x1b" not in replace(snapshot().metrics[0], detail=raw).detail
+    detail = replace(snapshot().metrics[0], detail=raw_text(raw)).detail
+    assert render(detail, "zh") == "boldhello/boldworld"
+    with pytest.raises(DomainError):
+        replace(snapshot().metrics[0], detail=raw)
 
 
 def test_safe_diagnostics_do_not_accept_arbitrary_messages_or_codes():
@@ -557,11 +562,19 @@ def test_bad_json_is_safely_rejected(payload):
 
 
 def test_schema_and_nested_unknown_fields_are_rejected():
-    for version in (True, 0, 2, 1.0):
+    for version in (True, 0, 3, 2.0):
         data = json.loads(dumps(account()))
         data["schema_version"] = version
         with pytest.raises(DomainError):
             loads(json.dumps(data))
+    # Version 1 accounts (unchanged shape) still load; version 1 snapshots do not.
+    data = json.loads(dumps(account()))
+    data["schema_version"] = 1
+    assert loads(json.dumps(data)) == account()
+    data = json.loads(dumps(snapshot()))
+    data["schema_version"] = 1
+    with pytest.raises(DomainError):
+        loads(json.dumps(data))
     data = snapshot().to_dict()
     data["metrics"][0]["raw_response"] = "synthetic-secret"
     with pytest.raises(DomainError) as caught:
@@ -747,7 +760,7 @@ def test_spend_credits_and_unlimited_round_trip_through_json():
             spent=Money(1250, "USD", 2),
             spend_limit=Money(5000, "USD", 2),
             quota=QuotaValue(used_percent=Decimal("25.00")),
-            detail="Synthetic billing-period spend.",
+            detail=raw_text("Synthetic billing-period spend."),
         ),
         replace(
             extra(),
@@ -770,7 +783,7 @@ def test_spend_credits_and_unlimited_round_trip_through_json():
     assert payload[1]["unlimited"] is True and payload[1]["spend_limit"] is None
     assert payload[2]["credits"] == "-0.5000"
     assert str(restored.metrics[2].credits) == "-0.5000"
-    assert json.loads(serialized)["schema_version"] == 1
+    assert json.loads(serialized)["schema_version"] == 2
 
 
 def test_old_snapshots_without_new_metric_keys_still_load():
