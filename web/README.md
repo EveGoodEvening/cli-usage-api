@@ -56,6 +56,19 @@ npm test               # vitest：格式化、存储/鉴权、API 客户端、�
 npm run build          # 输出到 dist/
 ```
 
+### 图标
+
+`public/favicon.svg` 是浏览器标签页图标。手机“添加到主屏幕”不使用 SVG：iOS 读取
+`apple-touch-icon.png`（180×180），Android 读取 `manifest.webmanifest` 里的
+192/512 PNG。这些 PNG 由满版、不透明、居中留白的 `icons/app-icon.svg` 生成
+（iOS 会把透明区域填成黑色，Android 自适应图标会裁掉外圈），改图标后重新生成：
+
+```bash
+for s in 180:apple-touch-icon 192:icon-192 512:icon-512; do
+  rsvg-convert -w "${s%%:*}" -h "${s%%:*}" icons/app-icon.svg -o "public/${s##*:}.png"
+done
+```
+
 ### 环境变量（构建时，均为公开值）
 
 | 变量 | 作用 |

@@ -453,3 +453,8 @@ acceptance record. Keep implementation and authenticated/live acceptance separat
   bare span. An approved zh text change regenerates TUI goldens with
   `UPDATE_GOLDEN=1 uv run pytest tests/test_tui_zh_golden.py` and edits the web
   `__golden__` HTML and legacy fixture to match; rerun `scripts/sync_web_i18n.py`.
+- An SVG favicon covers browser tabs only. Phone "Add to Home Screen" needs a
+  full-bleed opaque `apple-touch-icon.png` (180, iOS fills transparency black) and
+  manifest PNG icons (192/512, maskable content inside the central 80%); otherwise an
+  SPA fallback serves HTML for `/apple-touch-icon.png` and the phone uses a screenshot
+  or letter icon. Keep Vercel's rewrite exclusions in step with new `public/` files.
