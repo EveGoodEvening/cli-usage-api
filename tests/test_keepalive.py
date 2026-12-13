@@ -1035,3 +1035,36 @@ def test_standalone_main_protects_saved_symlinked_selector(tmp_path, monkeypatch
     AccountStore().save((_grok_account(1, selector, ref=str(tmp_path / "link" / "auth.json")),))
     assert keepalive.main(["--once"]) == 0
     assert seen["protected"] == frozenset({selector})
+
+
+def test_logout_between_retries_drops_the_private_backup(tmp_path):
+    app, _, path, clock, calls, _ = _keepalive(tmp_path, ["no_change"], mode=(CLAUDE_STATUS,))
+    _claude(path, clock.now)
+    app.tick()
+    backup = path.with_name(path.name + BACKUP_SUFFIX)
+    assert backup.exists()
+    path.unlink()
+    app.tick()
+    assert not backup.exists()
+    assert not path.exists()
+    assert calls == [CLAUDE_STATUS]
+
+
+def test_failing_child_tracker_does_not_leave_a_running_child():
+    children = []
+
+    def interrupted(child):
+        if child is not None:
+            children.append(child)
+            raise RuntimeError("interrupted during tracking")
+
+    try:
+        with pytest.raises(RuntimeError, match="interrupted during tracking"):
+            keepalive.run_command(["sleep", "10"], track=interrupted)
+        assert len(children) == 1
+        assert children[0].returncode is not None
+    finally:
+        for child in children:
+            if child.poll() is None:
+                child.kill()
+                child.wait(timeout=5)

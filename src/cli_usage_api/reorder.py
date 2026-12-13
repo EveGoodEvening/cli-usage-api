@@ -106,7 +106,7 @@ class ReorderableOptionList(OptionList):
         self._drag_target = index
         self.capture_mouse()
 
-    async def _on_mouse_move(self, event: events.MouseMove) -> None:
+    def _on_mouse_move(self, event: events.MouseMove) -> None:
         # The base hover tracking still runs through the MRO.
         if self.readonly or self._drag_id is None or not self.option_count:
             return

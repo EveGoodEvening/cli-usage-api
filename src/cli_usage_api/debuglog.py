@@ -21,13 +21,14 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from cli_usage_api.domain import ExactMoney, Money, ProviderId, Snapshot, _encode
+from cli_usage_api.domain import ExactMoney, Money, ProviderId, Snapshot, message_to_dict
 
 LOGGER = logging.getLogger("cli_usage_api.debug")
 LOGGER.propagate = False
 LOGGER.addHandler(logging.NullHandler())
 MAX_BODY_CHARS = 262_144
 REDACTED = "[redacted]"
+UNLOGGABLE_BODY = object()
 _SECRET_PARTS = (
     "secret",
     "password",
@@ -225,6 +226,8 @@ def http_response(
     try:
         if body is None:
             fields["body_unread"] = True
+        elif decoded is UNLOGGABLE_BODY:
+            fields["body_unloggable"] = True
         elif isinstance(decoded, (dict, list)):
             # Redact and scrub before cutting, so no secret survives as a prefix.
             text = _scrub(_dumps(decoded), scrub)
@@ -251,7 +254,7 @@ def http_error(
     exception: str | None = None,
 ) -> None:
     if enabled(provider):
-        fields = {"code": code, "fetch_state": fetch_state, "status": status}
+        fields: dict[str, Any] = {"code": code, "fetch_state": fetch_state, "status": status}
         if exception is not None:
             fields["exception"] = exception
         _emit(provider, "http_error", path=path, **fields)
@@ -282,9 +285,9 @@ def snapshot(provider: ProviderId, result: Snapshot) -> None:
         metrics.append(
             {
                 "id": metric.id,
-                "label": _encode(metric.label),
+                "label": message_to_dict(metric.label),
                 "state": metric.state.value,
-                "detail": _encode(metric.detail),
+                "detail": message_to_dict(metric.detail),
                 "quota": None
                 if quota is None
                 else {

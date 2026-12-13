@@ -18,6 +18,7 @@ from cli_usage_api.domain import (
     Snapshot,
     SourceKind,
 )
+from cli_usage_api.provider_contract import DISCOVERY_PROVIDERS, OrganizationProvider
 from cli_usage_api.providers import (
     ClaudeProvider,
     CodexProvider,
@@ -112,3 +113,12 @@ async def test_registered_codex_performs_real_credentialed_read_not_blocked_capa
     assert snapshot.metrics[0].source.version_sensitive is True
     assert "synthetic-secret" not in repr(snapshot.to_dict())
     assert "synthetic-selected-account" not in repr(snapshot.to_dict())
+
+
+def test_discovery_registry_matches_the_implemented_capabilities():
+    providers = build_providers(ForbiddenAccess(), ForbiddenAccess())
+    assert (
+        {key for key, provider in providers.items() if isinstance(provider, OrganizationProvider)}
+        == DISCOVERY_PROVIDERS
+        == {ProviderId.CLAUDE_PLATFORM, ProviderId.CLAUDE_SUBSCRIPTION}
+    )

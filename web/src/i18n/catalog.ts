@@ -7,12 +7,13 @@
 
 import type { Joiner, Lang } from "../types";
 import messages from "./messages.json";
+import { defaultLanguage, joiners, languages, messageLimits } from "../generated/contract";
 
 export type { Joiner, Lang };
-export const LANGS: readonly Lang[] = ["zh", "en"];
-export const DEFAULT_LANG: Lang = "zh";
+export const LANGS: readonly Lang[] = languages;
+export const DEFAULT_LANG: Lang = defaultLanguage;
 
-export const JOINER_NAMES: readonly Joiner[] = ["sentences", "space", "semicolon", "middot", "comma"];
+export const JOINER_NAMES: readonly Joiner[] = joiners;
 
 export type ParamType = "int" | "pad2" | "text" | "raw" | "money" | "cents" | "date";
 export const PARAM_TYPES: readonly ParamType[] = ["int", "pad2", "text", "raw", "money", "cents", "date"];
@@ -29,7 +30,7 @@ export interface Entry {
 export const CATALOG: Readonly<Record<string, Entry>> = messages.messages as unknown as Record<string, Entry>;
 export const JOINERS: Readonly<Record<Joiner, Record<Lang, string>>> = messages.joiners;
 
-export const MAX_PARAMS = 8;
+export const MAX_PARAMS = messageLimits.params;
 
 export function normalizeLang(value: unknown): Lang {
   return value === "zh" || value === "en" ? value : DEFAULT_LANG;

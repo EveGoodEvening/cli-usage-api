@@ -1123,6 +1123,29 @@ async def test_explicit_invalidation_of_equal_account_starts_fresh_generation():
     await scheduler.stop()
 
 
+@pytest.mark.parametrize("explicit", [True, False])
+async def test_resubmitted_file_cannot_republish_previous_login_on_failure(explicit):
+    # The login file can point to a different person without a change of path.
+    item = replace(
+        account(), credential_kind=CredentialKind.CLAUDE_CODE_FILE, credential_ref="default"
+    )
+    scheduler, clock, provider, _, published = setup((item,))
+    await scheduler.start()
+    try:
+        await settle()
+        assert published[-1].metrics[0].quota is not None
+        provider.results = [TransportError(FetchState.AUTH_REQUIRED, "credential_expired")]
+        await scheduler.update_accounts((item,), invalidate={item.id} if explicit else None)
+        await clock.advance(5)
+        assert len(published) == 2
+        failed = published[-1]
+        assert failed.fetch_state == FetchState.AUTH_REQUIRED
+        assert failed.fetched_at is None
+        assert all(metric.state == MetricState.UNKNOWN for metric in failed.metrics)
+    finally:
+        await scheduler.stop()
+
+
 async def test_explicit_invalidation_unsuspends_equal_account():
     scheduler, clock, provider, _, _ = setup()
     provider.results = [TransportError(FetchState.AUTH_REQUIRED, "auth_required")]

@@ -37,7 +37,8 @@ build-constraint-dependencies = [
 packages = ["src/cli_usage_api"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/cli_usage_api", "tests", "pyproject.toml"]
+# The harness tests load scripts/tui_smoke.py from an unpacked source tree.
+include = ["src/cli_usage_api", "tests", "scripts/*.py", "pyproject.toml", "uv.lock", ".python-version"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

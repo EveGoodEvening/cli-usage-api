@@ -36,6 +36,8 @@ from cli_usage_api.domain import (
     format_two_decimals,
     group_thousands,
     loads,
+    message_from_dict,
+    message_to_dict,
     new_account_id,
     openai_organization_id,
     openai_session_key,
@@ -332,7 +334,7 @@ def test_extreme_percentage_exponents_rejected_before_arithmetic(raw, representa
     def unexpected_arithmetic():
         pytest.fail("Out-of-bounds percentages must be rejected before subtraction")
 
-    monkeypatch.setattr("cli_usage_api.domain.localcontext", unexpected_arithmetic)
+    monkeypatch.setattr("cli_usage_api.core.amounts.localcontext", unexpected_arithmetic)
     value = representation(raw)
     for operation in (
         lambda: percent(value),
@@ -353,7 +355,7 @@ def test_serialized_extreme_percentage_exponents_are_rejected(raw, field, monkey
     def unexpected_arithmetic():
         pytest.fail("Serialized percentages must be bounded before subtraction")
 
-    monkeypatch.setattr("cli_usage_api.domain.localcontext", unexpected_arithmetic)
+    monkeypatch.setattr("cli_usage_api.core.amounts.localcontext", unexpected_arithmetic)
     with pytest.raises(DomainError):
         loads(json.dumps(payload))
 
@@ -553,6 +555,7 @@ def test_safe_transport_error_fields_and_serialization_refusal():
         "{}",
         '{"schema_version":1,"schema_version":1}',
         '{"schema_version":NaN}',
+        '{"schema_version":1e9999999999999999999999999}',
         "not JSON",
     ],
 )
@@ -738,12 +741,12 @@ def test_credit_amount_rejects_hostile_or_unsupported_values(raw):
 
 
 def test_credit_amount_rejects_long_strings_before_parsing(monkeypatch):
-    from cli_usage_api import domain
+    from cli_usage_api.core import amounts
 
     def forbidden(*args, **kwargs):
         pytest.fail("Oversized text must be rejected before Decimal parsing")
 
-    monkeypatch.setattr(domain, "Decimal", forbidden)
+    monkeypatch.setattr(amounts, "Decimal", forbidden)
     with pytest.raises(DomainError):
         credit_amount("1" * 65)
 
@@ -1067,3 +1070,19 @@ def test_new_metric_ids_are_optional_extras():
     assert MetricId.CLAUDE_CREDIT_BALANCE not in required
     assert MetricId.OPENAI_PAID_AVAILABLE_BALANCE not in required
     assert REQUIRED_METRIC_IDS[ProviderId.OPENAI_PLATFORM] == (MetricId.OPENAI_AVAILABLE_BALANCE,)
+
+
+def test_message_codec_cannot_be_used_to_serialize_an_account_or_credential():
+    label = snapshot().metrics[0].label
+    assert message_from_dict(message_to_dict(label)) == label
+    assert message_to_dict(None) is None
+    credential = ResolvedCredential(
+        ProviderId.CLAUDE_SUBSCRIPTION,
+        CredentialKind.MANUAL_BEARER,
+        "synthetic-secret",
+        "generation",
+    )
+    for unrelated in (credential, account(), snapshot(), "synthetic-secret"):
+        with pytest.raises(DomainError) as failure:
+            message_to_dict(unrelated)
+        assert "synthetic-secret" not in str(failure.value)

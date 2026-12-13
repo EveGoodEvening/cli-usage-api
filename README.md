@@ -338,16 +338,32 @@ smoke-tested locally only; no Railway deployment or in-container login is verifi
 
 ## Development
 
+The [maintenance guide (中文)](docs/architecture.md) maps common changes to
+their implementation, shared rules and tests. The Python package and static web
+app build separately. Run the following in a full checkout.
+
 ```sh
 uv sync --locked --group dev
 uv run pytest -q
 uv run ruff check .
 uv run ruff format --check .
+uv run python scripts/sync_web_contract.py --check
+uv run python scripts/sync_web_i18n.py --check
 uv run python scripts/tui_smoke.py
+uv run python scripts/api_smoke.py
 ```
 
-The terminal smoke harness exercises both demo scenarios, normal quit, Ctrl-C,
-resize, and terminal restoration with isolated HOME/XDG state—not live providers.
+The smoke checks run the installed console entry in temporary HOME/XDG directories.
+The terminal scenarios cover normal quit, Ctrl-C, resize and terminal restoration.
+The API check starts each serving mode on loopback with a temporary token, edits
+disabled accounts without credentials, and verifies that the embedded dashboard
+reflects the changes. Both run without contacting providers.
 
-[PLAN.md](PLAN.md) records contracts and exercised acceptance;
+After changing shared rules or messages, run the corresponding sync script without
+`--check` and review the generated files. Follow the [Web checks](web/README.md#检查)
+for the browser client. To compare terminal refresh costs on synthetic data, run
+`uv run python scripts/benchmark_dashboard.py` on the same machine before and
+after a change.
+
+[PLAN.md](PLAN.md) records contracts and exercised acceptance.
 [CHANGELOG.md](CHANGELOG.md) records delivered changes.

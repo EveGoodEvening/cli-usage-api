@@ -46,57 +46,100 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
-import fcntl
-import json
 import os
-import signal
-import stat
 import subprocess
 import sys
-import tempfile
 import threading
 import time
-from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Collection, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Self
 
-from cli_usage_api.credentials import (
-    _LEGACY_SCOPE,
-    _MODERN_SCOPE,
-    CredentialResolutionError,
-    _codex_expiry,
-    _expiry,
-    _grok_expiry,
-    _jwt_payload,
-)
 from cli_usage_api.domain import Account, CredentialKind, ProviderId
-
-WINDOW_SECONDS = 290  # Each CLI refreshes within 300 s of expiry; keep a margin.
-UNKNOWN_EXPIRY_INTERVAL = 24 * 3600
-RETRY_DELAYS = (30, 60, 120, 300, 600)
-COMMAND_TIMEOUT = 90
-MAX_INTERVAL = 240  # Below WINDOW_SECONDS, so a check always lands inside the window.
-DEFAULT_INTERVAL = 60
-BACKUP_SUFFIX = ".keepalive-backup"
-_UNREADABLE = (
-    OSError,
-    ValueError,
-    AttributeError,
-    TypeError,
-    RecursionError,
-    CredentialResolutionError,
+from cli_usage_api.login import CredentialResolutionError
+from cli_usage_api.renewal.files import (
+    BACKUP_SUFFIX,
+    FileState,
+    InstanceLock,
+    KeepaliveError,
+    file_logger,
+    file_state,
+    read_limited,
+    stamp,
+    state_dir,
+    write_private,
+)
+from cli_usage_api.renewal.observations import (
+    Observation,
+    Scopes,
+    claude_path,
+    codex_path,
+    grok_default_forms,
+    grok_path,
+    grok_protected_scopes,
+    observe_claude,
+    observe_codex,
+    observe_grok,
+    resolve_grok_references,
+    scope_label,
+)
+from cli_usage_api.renewal.process import (
+    CLI_ENV,
+    COMMAND_TIMEOUT,
+    kill_group,
+    run_command,
+)
+from cli_usage_api.renewal.schedule import (
+    DEFAULT_INTERVAL,
+    MAX_INTERVAL,
+    RETRY_DELAYS,
+    UNKNOWN_EXPIRY_INTERVAL,
+    WINDOW_SECONDS,
+    Target,
 )
 
-CLI_ENV = {
-    "DISABLE_AUTOUPDATER": "1",
-    "DISABLE_TELEMETRY": "1",
-    "DISABLE_ERROR_REPORTING": "1",
-    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-    "GROK_DISABLE_AUTOUPDATER": "1",
-    "GROK_TELEMETRY_ENABLED": "0",
-}
+__all__ = [
+    "BACKUP_SUFFIX",
+    "CLAUDE_MODEL",
+    "CLAUDE_MODES",
+    "CLAUDE_STATUS",
+    "CLI_ENV",
+    "CODEX_DOCTOR",
+    "COMMAND_TIMEOUT",
+    "DEFAULT_INTERVAL",
+    "GROK_SESSIONS",
+    "LOGIN_PATHS",
+    "MAX_INTERVAL",
+    "RETRY_DELAYS",
+    "UNKNOWN_EXPIRY_INTERVAL",
+    "WINDOW_SECONDS",
+    "Account",
+    "CredentialKind",
+    "CredentialResolutionError",
+    "FileState",
+    "InstanceLock",
+    "Keepalive",
+    "KeepaliveError",
+    "Observation",
+    "ProviderId",
+    "Scopes",
+    "Target",
+    "build",
+    "claude_path",
+    "codex_path",
+    "file_logger",
+    "grok_default_forms",
+    "grok_path",
+    "grok_protected_scopes",
+    "main",
+    "observe_claude",
+    "observe_codex",
+    "observe_grok",
+    "resolve_grok_references",
+    "run_async",
+    "run_command",
+    "state_dir",
+]
 
 CLAUDE_STATUS = ("claude", "auth", "status")
 CLAUDE_MODEL = (
@@ -116,347 +159,6 @@ CLAUDE_MODEL = (
 )
 CODEX_DOCTOR = ("codex", "doctor", "--json")
 GROK_SESSIONS = ("grok", "sessions", "list", "-n", "1")
-
-Scopes = tuple[tuple[str, datetime | None], ...]
-FileState = tuple[int, int, int]
-
-
-class KeepaliveError(Exception):
-    """Curated, secret-free setup error (invalid names, no logins, lock held)."""
-
-
-@dataclass(frozen=True, slots=True)
-class Observation:
-    """Nonsecret file state: whether usable, and its access-token expiry.
-
-    ``scopes`` holds per-scope expiries (Grok only); ``preferred`` is the scope the
-    usage reader would select without an explicit selector, when unambiguous.
-    """
-
-    usable: bool
-    expires_at: datetime | None
-    scopes: Scopes = ()
-    preferred: str | None = None
-
-
-def state_dir() -> Path:
-    return Path.home() / ".local" / "state" / "usage-keepalive"
-
-
-def _home(variable: str, default: str) -> Path:
-    root = os.environ.get(variable)
-    return Path(root) if root else Path.home() / default
-
-
-def claude_path() -> Path:
-    return _home("CLAUDE_CONFIG_DIR", ".claude") / ".credentials.json"
-
-
-def codex_path() -> Path:
-    return _home("CODEX_HOME", ".codex") / "auth.json"
-
-
-def grok_path() -> Path:
-    return _home("GROK_HOME", ".grok") / "auth.json"
-
-
-def _load(path: Path) -> object:
-    with open(path, "rb") as handle:
-        content = handle.read(1_048_577)
-    if len(content) > 1_048_576:
-        raise ValueError
-    return json.loads(content)
-
-
-def _file_state(path: Path) -> FileState | None:
-    try:
-        status = os.stat(path)
-    except OSError:
-        return None
-    return (status.st_ino, status.st_mtime_ns, status.st_size)
-
-
-def observe_claude(path: Path) -> Observation:
-    try:
-        entry = _load(path).get("claudeAiOauth")
-        token = entry.get("accessToken")
-        expires_at = _expiry(entry.get("expiresAt"), milliseconds=True)
-    except _UNREADABLE:
-        return Observation(False, None)
-    return Observation(isinstance(token, str) and bool(token), expires_at)
-
-
-def observe_codex(path: Path) -> Observation:
-    try:
-        token = _load(path).get("tokens").get("access_token")
-        expires_at = _codex_expiry(_jwt_payload(token))
-    except _UNREADABLE:
-        return Observation(False, None)
-    return Observation(True, expires_at)
-
-
-def _grok_selectable(key: str) -> bool:
-    return key == _LEGACY_SCOPE or (key.startswith(_MODERN_SCOPE) and key != _MODERN_SCOPE)
-
-
-def _scope_label(key: str) -> str:
-    return "legacy" if key == _LEGACY_SCOPE else "modern"
-
-
-def observe_grok(path: Path) -> Observation:
-    """Per-scope expiries of the keyed scopes the usage reader can select."""
-    try:
-        data = _load(path)
-        scopes: list[tuple[str, datetime | None]] = []
-        for key, entry in data.items():
-            if not (_grok_selectable(key) and isinstance(entry, dict)):
-                continue
-            if not (isinstance(entry.get("key"), str) and entry["key"]):
-                continue
-            try:
-                expires_at = _grok_expiry(entry.get("expires_at"))
-            except CredentialResolutionError:
-                expires_at = None  # One malformed scope must not hide the others.
-            scopes.append((key, expires_at))
-        modern = [key for key in data if _grok_selectable(key) and key != _LEGACY_SCOPE]
-    except _UNREADABLE:
-        return Observation(False, None)
-    scopes.sort(key=lambda scope: scope[0])
-    keyed = dict(scopes)
-    # Mirror the reader's default selection: the only modern scope, else legacy.
-    preferred = modern[0] if len(modern) == 1 else None if modern else _LEGACY_SCOPE
-    known = [value for value in keyed.values() if value is not None]
-    return Observation(
-        bool(scopes),
-        min(known) if known else None,
-        tuple(scopes),
-        preferred if preferred in keyed else None,
-    )
-
-
-def grok_default_forms() -> frozenset[str]:
-    """The default Grok login path as written and as resolved; computed once by callers.
-
-    Custom references are compared lexically against these forms, so an account
-    reference (possibly token-supplied over HTTP) never triggers filesystem lookups.
-    """
-    default = grok_path()
-    return frozenset({str(default), os.path.normpath(default), os.path.realpath(default)})
-
-
-def _selected_grok_file(account: Account) -> bool:
-    return bool(
-        account.enabled
-        and account.provider == ProviderId.GROK_SUBSCRIPTION
-        and account.credential_kind == CredentialKind.GROK_AUTH_FILE
-        and account.credential_ref is not None
-        and account.credential_selector
-    )
-
-
-def resolve_grok_references(accounts: Collection[Account]) -> dict[str, str]:
-    """Resolve saved custom Grok references once, off the event loop, at startup.
-
-    Saved references may predate normalization or reach the default login file
-    through a symlinked directory, which a lexical comparison cannot see. Only
-    references already saved when a process starts are resolved here; references
-    supplied later (over HTTP) stay lexical so they never cause filesystem lookups.
-    """
-    resolved = {}
-    for account in accounts:
-        ref = account.credential_ref
-        if not _selected_grok_file(account) or ref == "default" or ref in resolved:
-            continue
-        try:
-            resolved[ref] = os.path.realpath(ref)
-        except (OSError, ValueError):
-            continue
-    return resolved
-
-
-def grok_protected_scopes(
-    accounts: Collection[Account],
-    *,
-    default_forms: Collection[str] | None = None,
-    resolved: Mapping[str, str] | None = None,
-) -> frozenset[str]:
-    """Explicit selectors that enabled saved Grok accounts read from ``grok_path()``.
-
-    A no-selector account adds nothing: the reader then uses the only modern scope,
-    else legacy, which ``Observation.preferred`` already mirrors and never marks
-    stale. Accounts reading another file cannot be affected by this loop. A custom
-    reference matches lexically (as written or ``normpath``-normalized, never a
-    filesystem lookup) or through ``resolved``, the startup realpaths from
-    :func:`resolve_grok_references`; ``default_forms`` defaults to
-    :func:`grok_default_forms`.
-    """
-    forms = grok_default_forms() if default_forms is None else frozenset(default_forms)
-    known = resolved or {}
-    scopes = set()
-    for account in accounts:
-        if not _selected_grok_file(account):
-            continue
-        ref = account.credential_ref
-        if (
-            ref == "default"
-            or ref in forms
-            or os.path.normpath(ref) in forms
-            or known.get(ref) in forms
-        ):
-            scopes.add(account.credential_selector)
-    return frozenset(scopes)
-
-
-def _advanced_scopes(before: Observation, after: Observation) -> set[str]:
-    prior = dict(before.scopes)
-    return {
-        key
-        for key, value in after.scopes
-        if value is not None and (prior.get(key) is None or value > prior[key])
-    }
-
-
-def _kill_group(process: subprocess.Popen) -> None:
-    """SIGKILL a child's whole process group (it leads its own session)."""
-    if process.returncode is not None:
-        return  # Already reaped: its pid (and group id) may have been reused.
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except OSError:
-        pass
-
-
-def run_command(
-    argv: Sequence[str],
-    timeout: float = COMMAND_TIMEOUT,
-    *,
-    track: Callable[[subprocess.Popen | None], None] | None = None,
-) -> int | None:
-    """Run a CLI without a TTY; discard output; kill its process group on timeout.
-
-    ``track`` receives the live child right after it starts and ``None`` once it
-    has been reaped, so a stop request can kill the command in flight.
-    """
-    try:
-        process = subprocess.Popen(
-            list(argv),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            env={**os.environ, **CLI_ENV},
-            start_new_session=True,
-        )
-    except OSError:
-        return None
-    if track is not None:
-        track(process)
-    try:
-        return process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        _kill_group(process)
-        process.wait()
-        return None
-    except BaseException:
-        # e.g. Ctrl-C in standalone mode: the child is in its own session and
-        # would otherwise outlive this process and the instance lock.
-        _kill_group(process)
-        process.wait()
-        raise
-    finally:
-        if track is not None:
-            track(None)
-
-
-def _write_private(path: Path, content: bytes) -> None:
-    """Atomically write ``0600`` content through a unique same-directory temp file.
-
-    ``mkstemp`` creates the temp with ``O_CREAT | O_EXCL`` (and ``O_NOFOLLOW``), so
-    it can neither collide with nor follow a planted name; ``os.replace`` swaps the
-    directory entry itself and never writes through a symlink at ``path``.
-    """
-    fd, temporary = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".keepalive-tmp", dir=path.parent
-    )
-    try:
-        with os.fdopen(fd, "wb") as handle:
-            os.fchmod(handle.fileno(), 0o600)
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            os.unlink(temporary)
-        raise
-
-
-@dataclass(slots=True)
-class Target:
-    """One official CLI login, scheduled from its own stored expiry."""
-
-    name: str
-    path: Callable[[], Path]
-    observe: Callable[[Path], Observation]
-    commands: tuple[tuple[str, ...], ...]
-    backup: bool = False
-    # Grok scopes that must never be marked stale (e.g. a saved account's selector).
-    protected: frozenset[str] = frozenset()
-    failures: int = 0
-    next_attempt: float = 0.0
-    alerted: bool = False
-    last_seen: Observation | None = field(default=None)
-    # Grok scopes that did not advance after a completed attempt, with the expiry
-    # they were stuck at; a later change to that scope's expiry revives it.
-    stale: dict[str, datetime | None] = field(default_factory=dict)
-    # Scopes due in the latest attempt, and those that were due when it alerted.
-    attempted: frozenset[str] = frozenset()
-    failed_scopes: frozenset[str] = frozenset()
-
-    def prune_stale(self, observation: Observation) -> None:
-        current = dict(observation.scopes)
-        for key in [key for key, value in self.stale.items() if current.get(key, 0) != value]:
-            del self.stale[key]
-
-    def live_scopes(self, observation: Observation) -> Scopes:
-        # A scope protected or chosen by the reader after it went stale is live
-        # again; filter here rather than mutate ``stale`` from the event loop.
-        keep = self.protected | {observation.preferred}
-        return tuple(
-            (key, value)
-            for key, value in observation.scopes
-            if key not in self.stale or key in keep
-        )
-
-    def expiry(self, observation: Observation) -> datetime | None:
-        """Scheduling expiry: earliest known expiry among non-stale scopes."""
-        if not observation.scopes:
-            return observation.expires_at
-        known = [value for _, value in self.live_scopes(observation) if value is not None]
-        return min(known) if known else None
-
-    def other_due(self, observation: Observation, now: datetime) -> datetime | None:
-        """Earliest known expiry among live scopes that were not part of the alert."""
-        known = [
-            value
-            for key, value in self.live_scopes(observation)
-            if key not in self.failed_scopes and value is not None
-        ]
-        return min(known) if known else None
-
-    def in_window(self, observation: Observation, now: datetime) -> bool:
-        expires_at = self.expiry(observation)
-        return expires_at is None or (expires_at - now).total_seconds() <= WINDOW_SECONDS
-
-    def advanced(self, before: Observation, after: Observation) -> bool:
-        if not after.usable:
-            return False
-        if before.scopes or after.scopes:
-            if _advanced_scopes(before, after):
-                return True
-            return self.expiry(before) is None and self.expiry(after) is None
-        if after.expires_at is None:
-            return before.expires_at is None
-        return before.expires_at is None or after.expires_at > before.expires_at
 
 
 class Keepalive:
@@ -499,7 +201,7 @@ class Keepalive:
         with self._state:
             self._stop.set()
             if self._process is not None:
-                _kill_group(self._process)
+                kill_group(self._process)
 
     def wait_idle(self, timeout: float | None = None) -> bool:
         """Wait until no tick is running; ``True`` when idle."""
@@ -509,7 +211,7 @@ class Keepalive:
         with self._state:
             self._process = process
             if process is not None and self._stop.is_set():
-                _kill_group(process)  # Started just as the stop arrived.
+                kill_group(process)  # Started just as the stop arrived.
 
     def _run_tracked(self, argv: Sequence[str]) -> int | None:
         return run_command(argv, track=self._track)
@@ -555,6 +257,9 @@ class Keepalive:
         target.prune_stale(observation)
         previous = target.last_seen
         now, monotonic = self._clock(), self._monotonic()
+        if not observation.usable and previous is not None and target.backup:
+            # Logout can happen during a backoff or while waiting for manual login.
+            self._discard_if_logged_out(target, path)
         if not observation.usable and (previous is None or previous.usable):
             self._event(target, "ALERT login file missing or unusable; log in again")
         if target.alerted:
@@ -618,25 +323,19 @@ class Keepalive:
         backup = self._backup_path(target, path)
         if backup is not None:
             try:
-                _write_private(backup, path.read_bytes())
+                write_private(backup, read_limited(path))
             except OSError:
                 self._event(target, "backup_failed_skipping")
                 self._schedule_retry(target, before)
                 return
-        start = self._clock()
-        due_scopes = {
-            key
-            for key, value in target.live_scopes(before)
-            if value is not None and (value - start).total_seconds() <= WINDOW_SECONDS
-        }
-        target.attempted = frozenset(due_scopes)
+        target.attempted = target.due_scopes(before, self._clock())
         after = before
         for argv in target.commands:
             if self._stop.is_set():
                 self._event(target, "attempt_stopped")
                 return
             code = self._run(argv)
-            state = _file_state(path)
+            state = file_state(path)
             after = target.observe(path)
             if (
                 backup is not None
@@ -654,7 +353,8 @@ class Keepalive:
                 return
             if target.advanced(before, after):
                 if code == 0:
-                    self._mark_stale(target, before, after, due_scopes)
+                    for key in target.mark_stale(before, after):
+                        self._log(f"{target.name} stale_scope_ignored scope={scope_label(key)}")
                 target.failures, target.next_attempt = 0, 0.0
                 target.alerted, target.failed_scopes = False, frozenset()
                 target.last_seen = after
@@ -678,34 +378,17 @@ class Keepalive:
         target.last_seen = after
         target.alerted = True
         target.failed_scopes = frozenset()
+        self._discard_if_logged_out(target, path)
+        self._event(target, "ALERT login file missing or unusable; log in again")
+
+    def _discard_if_logged_out(self, target: Target, path: Path) -> None:
+        """Only absence, never a read or parse failure, establishes logout."""
         try:
             os.lstat(path)
         except FileNotFoundError:
-            # Logged out: the refresh-token backup must not outlive the login.
             self._discard_backup(target, path)
         except OSError:
             pass
-        self._event(target, "ALERT login file missing or unusable; log in again")
-
-    def _mark_stale(
-        self, target: Target, before: Observation, after: Observation, due_scopes: set[str]
-    ) -> None:
-        """Mark due scopes that stayed put while another advanced (exit 0 only).
-
-        Never the reader's own selection or an explicitly protected scope.
-        """
-        advanced = _advanced_scopes(before, after)
-        if not after.usable or not advanced:
-            return
-        current = dict(after.scopes)
-        candidates = {
-            key
-            for key in due_scopes - advanced - target.protected - {after.preferred}
-            if key in current
-        }
-        for key in sorted(candidates):
-            target.stale[key] = current[key]
-            self._log(f"{target.name} stale_scope_ignored scope={_scope_label(key)}")
 
     def _restore(self, target: Target, path: Path, backup: Path, state: FileState | None) -> bool:
         """Restore only an unchanged, still-unusable file; never undo a logout or login."""
@@ -714,11 +397,11 @@ class Keepalive:
             return False
         if target.observe(path).usable:
             return False
-        if _file_state(path) != state:
+        if file_state(path) != state:
             self._event(target, "restore_skipped_file_changed")
             return False
         try:
-            _write_private(path, backup.read_bytes())
+            write_private(path, read_limited(backup))
         except OSError:
             self._event(target, "restore_failed")
             return False
@@ -744,17 +427,9 @@ class Keepalive:
         now, monotonic = self._clock(), self._monotonic()
         wait = float(interval)
         for target in self.targets:
-            seen = target.last_seen
-            if seen is None or not seen.usable:
-                continue
-            expires_at = target.other_due(seen, now) if target.alerted else target.expiry(seen)
-            if target.alerted and expires_at is None:
-                continue
-            if target.next_attempt > monotonic:
-                wait = min(wait, target.next_attempt - monotonic)
-                continue
-            if expires_at is not None:
-                wait = min(wait, (expires_at - now).total_seconds() - WINDOW_SECONDS)
+            delay = target.wait_seconds(now, monotonic)
+            if delay is not None:
+                wait = min(wait, delay)
         return max(1.0, wait)
 
 
@@ -818,38 +493,6 @@ def _exists(path: Path) -> bool:
     return True
 
 
-def _private_dir(path: Path) -> None:
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
-
-
-class InstanceLock:
-    """Single-instance advisory lock on ``~/.local/state/usage-keepalive/keepalive.lock``."""
-
-    def __init__(self, path: Path | None = None) -> None:
-        self._path = path
-        self._fd: int | None = None
-
-    def __enter__(self) -> Self:
-        path = self._path or state_dir() / "keepalive.lock"
-        try:
-            _private_dir(path.parent)
-            fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-        except OSError as error:
-            raise KeepaliveError("Cannot open the usage-keepalive lock file.") from error
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as error:
-            os.close(fd)
-            raise KeepaliveError("Another usage-keepalive is already running.") from error
-        self._fd = fd
-        return self
-
-    def __exit__(self, *_exc: object) -> None:
-        if self._fd is not None:
-            fd, self._fd = self._fd, None
-            os.close(fd)  # Closing the descriptor releases the flock.
-
-
 async def run_async(keepalive: Keepalive, stop: asyncio.Event) -> None:
     """Tick in a worker thread until ``stop`` is set or a stop was requested.
 
@@ -873,45 +516,6 @@ async def run_async(keepalive: Keepalive, stop: asyncio.Event) -> None:
             return
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=delay)
-
-
-def _stamp(message: str) -> str:
-    return f"{datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')} {message}"
-
-
-def file_logger(path: Path | None = None) -> Callable[[str], None]:
-    """Return a logger appending timestamped lines to an owner-only log file.
-
-    Defaults to ``~/.local/state/usage-keepalive/keepalive.log``. The file is opened
-    per line with ``O_NOFOLLOW``, created ``0600``, and must be a regular file; any
-    ``OSError`` drops the line instead of raising.
-    """
-    target = path or state_dir() / "keepalive.log"
-
-    def log(message: str) -> None:
-        data = (_stamp(message) + "\n").encode("utf-8", "replace")
-        try:
-            if path is None:
-                _private_dir(target.parent)
-            fd = os.open(
-                target,
-                os.O_WRONLY
-                | os.O_APPEND
-                | os.O_CREAT
-                | os.O_NOFOLLOW
-                | os.O_NONBLOCK
-                | os.O_CLOEXEC,
-                0o600,
-            )
-            try:
-                if stat.S_ISREG(os.fstat(fd).st_mode):
-                    os.write(fd, data)
-            finally:
-                os.close(fd)
-        except OSError:
-            return
-
-    return log
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -946,7 +550,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _log(message: str) -> None:
-    print(_stamp(message), flush=True)
+    print(stamp(message), flush=True)
 
 
 def _saved_grok_scopes(log: Callable[[str], None]) -> frozenset[str]:

@@ -458,3 +458,40 @@ acceptance record. Keep implementation and authenticated/live acceptance separat
   manifest PNG icons (192/512, maskable content inside the central 80%); otherwise an
   SPA fallback serves HTML for `/apple-touch-icon.png` and the phone uses a screenshot
   or letter icon. Keep Vercel's rewrite exclusions in step with new `public/` files.
+- Keep provider rules in `core/policy.py`. Regenerate the browser contract with
+  `uv run python scripts/sync_web_contract.py` and messages and demo projections
+  with `uv run python scripts/sync_web_i18n.py`. Both accept `--check`. The checked-in
+  output allows a standalone Web build without importing Python.
+- `same_login` governs whether a draft can reuse a saved selection. `same_generation`
+  also checks the selection itself and explicit invalidations. When a file source is
+  resubmitted, drop the scheduler's old snapshot along with the host's copy, even
+  at an equal path. Otherwise a failed fetch can resurrect a previous login's quota.
+  Keep the same-provider retry embargo.
+- A source change must clear typed credentials and stale choices. Reset the TUI's
+  storage choice with the source.
+  Associate discovery results with the inputs that started them. Late completions
+  can otherwise select an organization for the wrong login. Track temporary session
+  references from creation until disposal, including during discovery. Start the
+  advertised choice lifetime when the result is published.
+- In the browser's three-way conflict merge, only rebase independent metadata fields
+  individually. A user who explicitly selects the same kind as before has still
+  chosen that source. Rebasing its kind alone can silently turn an API key draft into
+  a bearer or drop a custom file. Revalidate choices against the new revision and
+  use the same effective file reference for display and discovery after a detach.
+- CPython 3.11 can hit its recursion limit inside the JSON decoder where 3.12 reaches
+  debug redaction. Treat either failure as unloggable and preserve the original HTTP
+  result. Test through Transport on the oldest supported interpreter as well as the
+  pinned one. Keep fetch state and diagnostic code separate. For example, malformed
+  Codex JWT expiry yields `auth_required` with `schema_error`.
+- Exercise installed entry points and unpacked source archives. Smoke harness tests
+  load scripts relative to the source root, so a valid wheel alone misses omitted
+  scripts in an sdist. Check the original import paths in a fresh interpreter to
+  catch accidental imports of Textual, Uvicorn or live adapters in unrelated paths.
+- Python initializes a package before loading its submodules. Importing the complete
+  registry from `providers/__init__.py` pulls every other adapter and the OS keyring
+  into a single-adapter import. Check both direct submodule imports and the public
+  package exports in fresh interpreters. Keep adapter construction in the registry.
+- Match Vite environment inputs before comparing bundle hashes. The Web Dockerfile
+  sets an empty `VITE_API_BASE_URL` by default. An unset value and an empty string
+  give the same sign-in fallback but different compiled JavaScript. Check the two
+  builds with the same setting, including the Docker-filtered context.

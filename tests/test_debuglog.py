@@ -222,6 +222,7 @@ async def test_unserializable_deep_body_does_not_change_result(tmp_path, status,
     assert response["status"] == status
     assert response["bytes"] == len(DEEP)
     assert response["body_unloggable"] is True
+    assert "body_text" not in response
     assert "body" not in response
 
 

@@ -1485,3 +1485,26 @@ def test_account_flow_exit_codes_follow_error_code(
     err = capsys.readouterr().err
     assert err.startswith("Curated message.\n")
     assert ("encrypted OS-keyring persistence" in err) == hint
+
+
+@pytest.mark.parametrize(
+    ("arguments", "prompts", "message"),
+    [
+        (["api", "serve", "--port", "9" * 5000], (), "--port must be an integer"),
+        (
+            ["accounts", "add", "--provider", "codex-subscription"],
+            ("Test", "9" * 5000),
+            "Poll interval must be",
+        ),
+        (
+            ["accounts", "add", "--provider", "codex-subscription"],
+            ("Test", "", "", "9" * 5000),
+            "Select a listed number",
+        ),
+    ],
+)
+def test_overlong_numbers_are_input_errors(arguments, prompts, message, monkeypatch, capsys):
+    answers(monkeypatch, *prompts)
+    assert cli.main(arguments) == 2
+    assert message in capsys.readouterr().err
+    assert AccountStore().load() == ()

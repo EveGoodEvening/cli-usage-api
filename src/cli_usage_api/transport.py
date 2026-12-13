@@ -14,6 +14,8 @@ from importlib.metadata import PackageNotFoundError, version
 import httpx
 
 from cli_usage_api import debuglog
+from cli_usage_api.core.identity import is_cookie_value, is_header_token
+from cli_usage_api.core.json_input import reject_constant
 from cli_usage_api.domain import (
     DomainError,
     FetchState,
@@ -29,6 +31,9 @@ TOTAL_TIMEOUT_SECONDS = 10.0
 DEBUG_BODY_TIMEOUT_SECONDS = 2.0
 CONNECT_TIMEOUT_SECONDS = 5.0
 _ORGANIZATION_PATH = re.compile(r"/api/organizations/[A-Za-z0-9-]{1,64}/prepaid/credits")
+CODEX_USAGE_PATH = "/backend-api/wham/usage"
+GROK_BILLING_PATH = "/v1/billing?format=credits"
+CONSOLE_ORGANIZATIONS_PATH = "/api/organizations"
 CLAUDE_USAGE_PATH = "/api/oauth/usage"
 CLAUDE_PROFILE_PATH = "/api/oauth/profile"
 # Read-only prepaid balance; ``contracts/prepaid/credits`` (a purchase) never matches.
@@ -75,28 +80,12 @@ def _allowed_path(provider: ProviderId, path: str, credential: ResolvedCredentia
     if provider == ProviderId.OPENAI_PLATFORM:
         return path == OPENAI_CREDIT_GRANTS_PATH
     if provider == ProviderId.CODEX_SUBSCRIPTION:
-        return path == "/backend-api/wham/usage"
+        return path == CODEX_USAGE_PATH
     if provider == ProviderId.GROK_SUBSCRIPTION:
-        return path == "/v1/billing?format=credits"
+        return path == GROK_BILLING_PATH
     if provider == ProviderId.CLAUDE_PLATFORM:
-        return path == "/api/organizations" or _ORGANIZATION_PATH.fullmatch(path) is not None
+        return path == CONSOLE_ORGANIZATIONS_PATH or _ORGANIZATION_PATH.fullmatch(path) is not None
     return False
-
-
-def _header_token(value: str) -> bool:
-    return bool(value) and all(0x21 <= ord(character) <= 0x7E for character in value)
-
-
-def _cookie_value(value: str) -> bool:
-    # RFC 6265 cookie-octet: no whitespace, quote, comma, semicolon or backslash.
-    return bool(value) and all(
-        ord(character) == 0x21
-        or 0x23 <= ord(character) <= 0x2B
-        or 0x2D <= ord(character) <= 0x3A
-        or 0x3C <= ord(character) <= 0x5B
-        or 0x5D <= ord(character) <= 0x7E
-        for character in value
-    )
 
 
 def _retry_at(value: str | None, now: datetime) -> datetime | None:
@@ -140,10 +129,6 @@ def _openai_error(decoded: object, status: int) -> TransportError | None:
     return None
 
 
-def _reject_json_constant(value: str) -> None:
-    raise ValueError("Non-JSON numeric constant.")
-
-
 class Transport:
     """Inject only the HTTP I/O boundary, never a configurable URL or client.
 
@@ -160,9 +145,10 @@ class Transport:
         self._http_transport = http_transport
         self._clock = clock or (lambda: datetime.now(UTC))
 
-    async def get_json(
-        self, provider: ProviderId, path: str, *, credential: ResolvedCredential
-    ) -> dict | list:
+    def _headers(
+        self, provider: ProviderId, path: str, credential: ResolvedCredential
+    ) -> dict[str, str]:
+        """Build the complete header set only for a bound, allowlisted GET."""
         binding_valid = True
         try:
             validate_credential_binding(provider, credential)
@@ -172,57 +158,65 @@ class Transport:
             raise TransportError(FetchState.AUTH_REQUIRED, "credential_mismatch")
         if not _allowed_path(provider, path, credential):
             raise TransportError(FetchState.PERMISSION_DENIED, "forbidden_request")
-        if not _header_token(credential.secret) or (
-            provider == ProviderId.CLAUDE_PLATFORM and not _cookie_value(credential.secret)
+        if not is_header_token(credential.secret) or (
+            provider == ProviderId.CLAUDE_PLATFORM and not is_cookie_value(credential.secret)
         ):
             raise TransportError(FetchState.AUTH_REQUIRED, "credential_mismatch")
-        if provider == ProviderId.OPENAI_PLATFORM:
-            try:
-                bare = openai_session_key(credential.secret) == credential.secret
-            except DomainError:
-                bare = False
-            organization = credential.organization_id
-            if not bare or not isinstance(organization, str) or not _header_token(organization):
-                raise TransportError(FetchState.AUTH_REQUIRED, "credential_mismatch")
-        if credential.user_id is not None and not _header_token(credential.user_id):
+        if credential.user_id is not None and not is_header_token(credential.user_id):
             raise TransportError(FetchState.AUTH_REQUIRED, "credential_mismatch")
-        if provider == ProviderId.CODEX_SUBSCRIPTION:
-            selected = credential.codex_account_id
-            if not isinstance(selected, str) or len(selected) > 256 or not _header_token(selected):
-                raise TransportError(FetchState.AUTH_REQUIRED, "credential_mismatch")
-            if credential.expires_at is not None and credential.expires_at <= self._clock():
-                raise TransportError(FetchState.AUTH_REQUIRED, "credential_expired")
-
-        headers = {
+        common = {
             "Accept": "application/json",
             "Accept-Encoding": "identity",
             "User-Agent": _user_agent(),
         }
         if provider == ProviderId.CLAUDE_PLATFORM:
-            headers["Cookie"] = f"sessionKey={credential.secret}"
-        elif provider == ProviderId.CODEX_SUBSCRIPTION:
-            headers["Authorization"] = f"Bearer {credential.secret}"
-            headers["ChatGPT-Account-Id"] = credential.codex_account_id
+            return {**common, "Cookie": f"sessionKey={credential.secret}"}
+
+        headers: dict[str, str] = {}
+        if provider == ProviderId.CODEX_SUBSCRIPTION:
+            selected = credential.codex_account_id
+            if (
+                not isinstance(selected, str)
+                or len(selected) > 256
+                or not is_header_token(selected)
+            ):
+                raise TransportError(FetchState.AUTH_REQUIRED, "credential_mismatch")
+            if credential.expires_at is not None and credential.expires_at <= self._clock():
+                raise TransportError(FetchState.AUTH_REQUIRED, "credential_expired")
+            headers["ChatGPT-Account-Id"] = selected
         elif provider == ProviderId.CLAUDE_SUBSCRIPTION:
-            headers["Authorization"] = f"Bearer {credential.secret}"
             if path == CLAUDE_USAGE_PATH:
                 headers["anthropic-beta"] = "oauth-2025-04-20"
             elif path == CLAUDE_PROFILE_PATH:
                 headers["Cache-Control"] = "no-cache"
             else:
-                # Same organization as the (already bound) path; no beta header.
+                # The allowlist already bound this path to the saved organization.
+                if credential.organization_id is None:
+                    raise TransportError(FetchState.AUTH_REQUIRED, "credential_mismatch")
                 headers["anthropic-version"] = _ANTHROPIC_VERSION
                 headers["x-organization-uuid"] = credential.organization_id
         elif provider == ProviderId.OPENAI_PLATFORM:
-            headers["Authorization"] = f"Bearer {credential.secret}"
-            headers["OpenAI-Organization"] = credential.organization_id
+            try:
+                bare = openai_session_key(credential.secret) == credential.secret
+            except DomainError:
+                bare = False
+            organization = credential.organization_id
+            if not bare or not isinstance(organization, str) or not is_header_token(organization):
+                raise TransportError(FetchState.AUTH_REQUIRED, "credential_mismatch")
+            headers["OpenAI-Organization"] = organization
         elif provider == ProviderId.GROK_SUBSCRIPTION:
-            headers["Authorization"] = f"Bearer {credential.secret}"
             headers["x-xai-token-auth"] = "xai-grok-cli"
             headers["x-grok-client-version"] = _GROK_CLIENT_VERSION
             if credential.user_id is not None:
                 headers["x-userid"] = credential.user_id
+        else:
+            raise TransportError(FetchState.PERMISSION_DENIED, "forbidden_request")
+        return {**common, "Authorization": f"Bearer {credential.secret}", **headers}
 
+    async def get_json(
+        self, provider: ProviderId, path: str, *, credential: ResolvedCredential
+    ) -> dict | list:
+        headers = self._headers(provider, path, credential)
         scrub = (credential.secret, credential.user_id, credential.codex_account_id)
         # Raise outside exception handlers: even __context__ must not retain the
         # original upstream exception (which may contain credentials or bodies).
@@ -271,12 +265,10 @@ class Transport:
                             status=response.status_code,
                         )
                     body.extend(chunk)
-                result = None
-                try:
-                    result = self._decode(body, response.status_code)
-                finally:
-                    debuglog.http_response(
-                        provider, path, response.status_code, body, decoded=result, scrub=scrub
+                result = self._decode_response(provider, path, response.status_code, body, scrub)
+                if result is None:
+                    raise TransportError(
+                        FetchState.SCHEMA_ERROR, "schema_error", status=response.status_code
                     )
                 return result
         except TransportError as failure:
@@ -330,16 +322,29 @@ class Transport:
                         body.extend(chunk)
         except Exception:  # noqa: BLE001 - Best-effort diagnostics never change the result.
             body = None
-        decoded = None
+        return Transport._decode_response(provider, path, response.status_code, body, scrub)
+
+    @staticmethod
+    def _decode_response(
+        provider: ProviderId,
+        path: str,
+        status: int,
+        body: bytearray | None,
+        scrub: tuple,
+    ) -> dict | list | None:
+        """Decode once for both status paths, preserving the original wire precision."""
+        result = None
         if body is not None:
             try:
-                decoded = Transport._decode(body, response.status_code)
-            except TransportError:
+                result = json.loads(body, parse_float=Decimal, parse_constant=reject_constant)
+            except RecursionError:
+                # The decoder can fail before the recursive redactor on some runtimes.
+                # Never downgrade deeply nested JSON to plain-text redaction.
+                result = debuglog.UNLOGGABLE_BODY
+            except (ValueError, UnicodeError, InvalidOperation):
                 pass
-        debuglog.http_response(
-            provider, path, response.status_code, body, decoded=decoded, scrub=scrub
-        )
-        return decoded
+        debuglog.http_response(provider, path, status, body, decoded=result, scrub=scrub)
+        return result if isinstance(result, (dict, list)) else None
 
     def _check_status(self, provider: ProviderId, path: str, response: httpx.Response) -> None:
         status = response.status_code
@@ -348,7 +353,7 @@ class Transport:
         if status == 401 or (
             status == 403
             and provider == ProviderId.CLAUDE_PLATFORM
-            and path == "/api/organizations"
+            and path == CONSOLE_ORGANIZATIONS_PATH
         ):
             raise TransportError(FetchState.AUTH_REQUIRED, "auth_required", status=status)
         if status == 403:
@@ -361,14 +366,3 @@ class Transport:
                 retry_at=_retry_at(response.headers.get("Retry-After"), self._clock()),
             )
         raise TransportError(FetchState.PROVIDER_ERROR, "provider_error", status=status)
-
-    @staticmethod
-    def _decode(body: bytearray, status: int) -> dict | list:
-        result = None
-        try:
-            result = json.loads(body, parse_float=Decimal, parse_constant=_reject_json_constant)
-        except (ValueError, UnicodeError, RecursionError, InvalidOperation):
-            pass
-        if not isinstance(result, (dict, list)):
-            raise TransportError(FetchState.SCHEMA_ERROR, "schema_error", status=status)
-        return result

@@ -70,6 +70,78 @@ async def test_cancel_clears_masked_input_and_never_writes(manager, size):
         assert manager.credential_store._session == {}
 
 
+@pytest.mark.parametrize(
+    "provider,kind",
+    [
+        (ProviderId.GROK_SUBSCRIPTION, CredentialKind.MANUAL_BEARER),
+        (ProviderId.CLAUDE_SUBSCRIPTION, CredentialKind.API_KEY),
+    ],
+)
+async def test_form_does_not_reuse_a_secret_across_provider_or_kind(manager, provider, kind):
+    async with Host(manager).run_test() as pilot:
+        form = await open_form(pilot.app, pilot)
+        await set_source(form, pilot, ProviderId.CLAUDE_SUBSCRIPTION, CredentialKind.MANUAL_BEARER)
+        secret = form.query_one("#secret", Input)
+        secret.value = "synthetic-claude"
+        form.query_one("#persist", Select).value = True
+        await pilot.pause()
+        await set_source(form, pilot, provider, kind)
+        assert secret.value == ""
+        assert form.query_one("#persist", Select).value is False
+        await form.save()
+        await pilot.pause()
+        assert pilot.app.screen is form
+        assert manager.account_store.load() == ()
+        assert not manager.credential_store._session
+
+
+async def test_form_rejects_an_unusable_manual_bearer_before_storage(manager):
+    async with Host(manager).run_test() as pilot:
+        form = await open_form(pilot.app, pilot)
+        await set_source(form, pilot, ProviderId.CLAUDE_SUBSCRIPTION, CredentialKind.MANUAL_BEARER)
+        secret = form.query_one("#secret", Input)
+        secret.value = "Bearer synthetic-private"
+        await pilot.pause()
+        await form.save()
+        await pilot.pause()
+        assert pilot.app.screen is form
+        assert "synthetic-private" not in str(form.query_one("#form-status", Static).render())
+        assert secret.value == ""
+        assert manager.account_store.load() == ()
+        assert not manager.credential_store._session
+
+
+async def test_form_rejects_organization_from_a_late_login_check(manager):
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def delayed(credential):
+        assert credential.secret == "synthetic-first"
+        started.set()
+        await release.wait()
+        return (OrganizationChoice("org-first", "First"),)
+
+    manager.console_discovery = delayed
+    async with Host(manager).run_test() as pilot:
+        form = await open_form(pilot.app, pilot)
+        await set_source(form, pilot, ProviderId.CLAUDE_PLATFORM, CredentialKind.CONSOLE_SESSION)
+        secret = form.query_one("#secret", Input)
+        secret.value = "synthetic-first"
+        await pilot.pause()
+        check = asyncio.create_task(form.discover())
+        try:
+            await asyncio.wait_for(started.wait(), timeout=2)
+            secret.value = "synthetic-second"
+            await pilot.pause()
+        finally:
+            release.set()
+            await asyncio.wait_for(check, timeout=2)
+        assert not form.organizations
+        assert form.query_one("#organization", Select).value is Select.NULL
+        assert not manager.credential_store._session
+        assert manager.account_store.load() == ()
+
+
 async def test_add_session_edit_label_toggle_remove_confirm(manager):
     changes = []
     manager.on_changed = changes.append
@@ -1247,3 +1319,16 @@ async def test_openai_org_edit_invalidates_without_replacing_secret(manager):
         assert manager.accounts[0].credential_ref == ref
         assert manager.credential_store.get(ref) == OPENAI_SESSION
         assert calls[-1] == frozenset({saved.id})
+
+
+async def test_toggle_keeps_textual_attribute_action_and_account_shortcut(manager):
+    account = Account(str(uuid4()), ProviderId.CLAUDE_SUBSCRIPTION, "Synthetic", None)
+    manager.account_store.save((account,))
+    async with Host(manager).run_test() as pilot:
+        manager.show_notes = False
+        await manager.action_toggle("show_notes")
+        assert manager.show_notes
+        assert manager.account_store.load() == (account,)
+        await pilot.press("space")
+        await pilot.pause()
+        assert manager.account_store.load() == (replace(account, enabled=False),)

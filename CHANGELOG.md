@@ -6,6 +6,34 @@
 with `--read-only`; writes no longer return 405; custom login-file paths must end in
 `auth.json`/`.credentials.json`.
 
+### Changed — internal architecture and verification
+
+- Separated domain values, provider reads, scheduling, account transactions,
+  persistence, HTTP and presentation. The existing commands, Python import
+  paths, v1 HTTP routes, dashboard schema and on-disk formats remain usable.
+- Generate shared browser policy from Python. The Web client still builds
+  independently. Terminal rendering now indexes each account's metrics once
+  per refresh and reuses the measured layout.
+- Added a [maintenance guide](docs/architecture.md), import checks, an installed
+  API smoke test and a repeatable synthetic dashboard benchmark. Source archives
+  now include the Python verification scripts and the Python environment lock.
+
+### Fixed — credential changes, recovery and boundary handling
+
+- An explicitly resubmitted login file can no longer bring back the previous
+  login's quota on a failed refresh. Existing retry deadlines still apply.
+- Changing login sources clears pending secrets and invalid discovery choices.
+  After a conflict, the Web editor keeps an explicit source choice together
+  with its file path or credential type when another client changes the login.
+  Terminal manual credentials get the same value validation as other clients.
+  The prepare lifetime starts on publication, and shutdown drops temporary
+  credentials even during organization discovery.
+- Handle oversized numeric input and deeply nested debug responses without
+  unhandled conversion failures or logging deeply nested JSON as plain text.
+  Close unused browser response bodies on authentication and rate-limit errors.
+- Exclude hidden reset times from dashboard warnings. Clean up a private
+  keepalive backup after logout and reap a child if process tracking fails.
+
 ### Added — Claude prepaid credits balance and OpenAI Platform balance
 
 - Claude subscription: an optional organization, chosen explicitly when adding or

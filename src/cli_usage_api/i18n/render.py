@@ -7,26 +7,24 @@ No locale-dependent number formatting is used anywhere.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from datetime import datetime
+from typing import overload
 
-# ``domain`` imports the catalog, which imports this package: refer to the domain
-# module lazily (attributes are read at call time) so either import order works.
-from cli_usage_api import domain as _domain
+from cli_usage_api.core.amounts import ExactMoney, Money
+from cli_usage_api.core.messages import Msg, MsgJoin, MsgText, ParamValue, join, msg
+from cli_usage_api.core.validation import format_timestamp
 from cli_usage_api.i18n.catalog import CATALOG, JOINERS, Lang, tokens
-
-if TYPE_CHECKING:
-    from cli_usage_api.domain import Msg, MsgText, ParamValue
 
 
 def _format(kind: str, value: ParamValue) -> str:
     if kind == "pad2":
         return f"{value:02}"
-    if kind == "money":
-        return value.format()  # type: ignore[union-attr]
-    if kind == "cents":
-        return value.format_cents()  # type: ignore[union-attr]
-    if kind == "date":
-        return _domain.format_timestamp(value)[:10]  # type: ignore[arg-type]
+    if isinstance(value, Money):
+        return value.format()
+    if isinstance(value, ExactMoney):
+        return value.format_cents()
+    if isinstance(value, datetime):
+        return format_timestamp(value)[:10]
     return str(value)
 
 
@@ -51,27 +49,35 @@ def segments(m: Msg, lang: Lang) -> tuple[tuple[str, str | None], ...]:
     return tuple(pieces)
 
 
+@overload
+def render(text: None, lang: Lang) -> None: ...
+
+
+@overload
+def render(text: MsgText, lang: Lang) -> str: ...
+
+
 def render(text: MsgText | None, lang: Lang) -> str | None:
     if text is None:
         return None
-    if isinstance(text, _domain.MsgJoin):
+    if isinstance(text, MsgJoin):
         return JOINERS[text.joiner][lang].join(render(part, lang) for part in text.parts)
     return "".join(piece for piece, _ in segments(text, lang))
 
 
 def t(key: str, lang: Lang, /, **params: ParamValue) -> str:
-    return render(_domain.msg(key, **params), lang)
+    return render(msg(key, **params), lang)
 
 
 def without_key(text: MsgText | None, key: str) -> MsgText | None:
     """Drop top-level messages with ``key``; the remaining parts are re-joined canonically."""
     if text is None:
         return None
-    if isinstance(text, _domain.Msg):
+    if isinstance(text, Msg):
         return None if text.key == key else text
-    return _domain.join(
+    return join(
         text.joiner,
-        *(part for part in text.parts if not (isinstance(part, _domain.Msg) and part.key == key)),
+        *(part for part in text.parts if not (isinstance(part, Msg) and part.key == key)),
     )
 
 

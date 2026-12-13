@@ -27,12 +27,13 @@ from cli_usage_api.domain import (
     join,
     metric_label_msg,
     msg,
-    percent,
+    percent,  # noqa: F401 - existing module export
     sanitize_text,
     utc_datetime,
-    validate_credential_binding,
+    validate_credential_binding,  # noqa: F401 - existing module export
 )
-from cli_usage_api.transport import Transport
+from cli_usage_api.providers.read import ProviderRead, mismatch, require_current, wire_percent
+from cli_usage_api.transport import CODEX_USAGE_PATH, Transport
 
 _PROVIDER = ProviderId.CODEX_SUBSCRIPTION
 _SOURCE = SourceRef(SourceKind.PRIVATE_HTTP, "codex.wham.usage.v1", version_sensitive=True)
@@ -66,7 +67,7 @@ def _reset(value: object) -> datetime | None:
 def _window(value: dict) -> _Window:
     try:
         raw = value.get("used_percent")
-        used = percent(str(raw) if type(raw) is float else raw)
+        used = wire_percent(raw)
     except DomainError:
         used = None
     return _Window(used, _reset(value.get("reset_at")))
@@ -175,7 +176,7 @@ def _credits(value: object) -> Metric | None:
     if has_credits is not True:
         return unknown("codex.credits.malformed")
     balance = value.get("balance")
-    if type(balance) in (str, int, Decimal):
+    if isinstance(balance, (str, int, Decimal)):
         try:
             amount = credit_amount(balance)
         except DomainError:
@@ -191,6 +192,9 @@ def _credits(value: object) -> Metric | None:
     return unknown("codex.credits.count_unknown")
 
 
+_READ = ProviderRead(_PROVIDER, _SOURCE, _MISSING)
+
+
 class CodexProvider:
     """Fetch main and independently identified additional windows in one read."""
 
@@ -204,33 +208,14 @@ class CodexProvider:
         self, account: Account, credential: ResolvedCredential | None, now: datetime
     ) -> Snapshot:
         now = utc_datetime(now)
-        failure = None
-        if account.provider != _PROVIDER:
-            failure = "credential_mismatch"
-        elif credential is None:
-            failure = "credential_unavailable"
-        else:
-            try:
-                validate_credential_binding(_PROVIDER, credential)
-                if account.credential_kind != credential.credential_kind:
-                    failure = "credential_mismatch"
-                elif credential.expires_at is not None and credential.expires_at <= now:
-                    failure = "credential_expired"
-            except DomainError:
-                failure = "credential_mismatch"
-        if failure is not None:
-            return self._failure(account, now, FetchState.AUTH_REQUIRED, failure)
         try:
-            payload = await self._transport.get_json(
-                _PROVIDER, "/backend-api/wham/usage", credential=credential
-            )
+            credential = _READ.bind(credential, account)
+            if account.credential_kind != credential.credential_kind:
+                raise mismatch()
+            require_current(credential, now)
+            payload = await _READ.get(self._transport, CODEX_USAGE_PATH, credential)
         except TransportError as error:
-            return self._failure(
-                account, now, error.fetch_state, error.code, retry_at=error.retry_at
-            )
-        if not isinstance(payload, dict):
-            return self._failure(account, now, FetchState.SCHEMA_ERROR, "schema_error")
-
+            return _READ.failure(account, now, error)
         grouped: dict[str, tuple[Msg, list[_Window]]] = {MetricId.CODEX_WEEKLY: (_WEEKLY_LABEL, [])}
         partial = False
         recognized = False
@@ -321,31 +306,4 @@ class CodexProvider:
             diagnostic=Diagnostic("schema_error" if not recognized else "partial_data")
             if partial
             else None,
-        )
-
-    def _failure(
-        self,
-        account: Account,
-        now: datetime,
-        state: FetchState,
-        code: str,
-        *,
-        retry_at: datetime | None = None,
-    ) -> Snapshot:
-        return Snapshot(
-            account_id=account.id,
-            metrics=(
-                Metric(
-                    MetricId.CODEX_WEEKLY,
-                    _WEEKLY_LABEL,
-                    MetricState.UNKNOWN,
-                    _SOURCE,
-                    detail=_MISSING,
-                ),
-            ),
-            grants=(),
-            fetch_state=state,
-            attempted_at=now,
-            retry_at=retry_at,
-            diagnostic=Diagnostic(code),
         )

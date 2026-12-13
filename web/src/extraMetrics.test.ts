@@ -250,6 +250,32 @@ describe("Claude extra usage is parse-only", () => {
     expect([...sharedNotes([claude, { ...claude, account: { ...claude.account, id: "b" } }]).keys()]).toEqual([detail]);
   });
 
+  it("omits a passed hidden reset while preserving real age and visible reset warnings", () => {
+    const hidden = { ...extra, reset_at: "2026-10-28T12:00:20Z" };
+    const visible = metric("claude.subscription.weekly", { quota: quota("50") });
+    function display(age: number, row: Metric) {
+      const view = account("claude_subscription", [row, hidden]);
+      view.freshness = {
+        age_seconds: age,
+        attempted_age_seconds: 10,
+        stale: true,
+        reset_passed: true,
+        last_known: true,
+      };
+      const server_time = new Date(Date.parse("2026-10-28T12:00:00Z") + 1000 * age).toISOString();
+      const shown = displayDashboard({ mode: "live", server_time, accounts: [view] });
+      expect(view.freshness.reset_passed).toBe(true);
+      return shown.accounts[0]?.freshness;
+    }
+    expect(display(60, visible)).toMatchObject({ stale: false, reset_passed: false, last_known: true });
+    expect(display(120, visible)).toMatchObject({ stale: false, reset_passed: false });
+    expect(display(121, visible)).toMatchObject({ stale: true, reset_passed: false });
+    expect(display(60, { ...visible, reset_at: hidden.reset_at })).toMatchObject({
+      stale: true,
+      reset_passed: true,
+    });
+  });
+
   it("is removed where dashboard data enters the UI, so raw JSON never shows it", () => {
     const codex = account("codex_subscription", [metric(CREDITS, { credits: "5" })]);
     const dashboard: Dashboard = { mode: "live", server_time: "2026-10-28T12:00:00Z", accounts: [claude, codex] };

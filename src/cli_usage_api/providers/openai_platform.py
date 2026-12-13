@@ -37,8 +37,9 @@ from cli_usage_api.domain import (
     msg,
     openai_session_key,
     utc_datetime,
-    validate_credential_binding,
+    validate_credential_binding,  # noqa: F401 - existing module export
 )
+from cli_usage_api.providers.read import ProviderRead, mismatch, require_current
 from cli_usage_api.transport import OPENAI_CREDIT_GRANTS_PATH, Transport
 
 _PROVIDER = ProviderId.OPENAI_PLATFORM
@@ -65,7 +66,7 @@ _DEFAULT_FAILURE = msg("common.balance_unavailable")
 
 def _amount(value: object) -> Decimal | None:
     """An exact JSON number (int or Decimal); strings, bools and hostile forms are invalid."""
-    if type(value) not in (int, Decimal):
+    if type(value) is not int and type(value) is not Decimal:
         return None
     try:
         return credit_amount(value)
@@ -129,6 +130,9 @@ def _grants_summary(raw: object, now: datetime) -> tuple[MsgText | None, bool]:
     return text, bool(invalid)
 
 
+_READ = ProviderRead(_PROVIDER, _SOURCE, _DEFAULT_FAILURE)
+
+
 class OpenAIPlatformProvider:
     """Fetch the saved organization's prepaid balance; no discovery, no writes."""
 
@@ -142,43 +146,23 @@ class OpenAIPlatformProvider:
         self, account: Account, credential: ResolvedCredential | None, now: datetime
     ) -> Snapshot:
         now = utc_datetime(now)
-        failure = self._credential_error(account, credential, now)
-        if failure is not None:
-            return self._failure(account, now, FetchState.AUTH_REQUIRED, failure)
         try:
-            payload = await self._transport.get_json(
-                _PROVIDER, OPENAI_CREDIT_GRANTS_PATH, credential=credential
-            )
+            credential = _READ.bind(credential, account)
+            try:
+                bare = openai_session_key(credential.secret) == credential.secret
+            except DomainError:
+                raise mismatch() from None
+            if (
+                not bare
+                or account.credential_kind != credential.credential_kind
+                or credential.organization_id != account.organization_id
+            ):
+                raise mismatch()
+            require_current(credential, now)
+            payload = await _READ.get(self._transport, OPENAI_CREDIT_GRANTS_PATH, credential)
         except TransportError as error:
-            return self._failure(
-                account, now, error.fetch_state, error.code, retry_at=error.retry_at
-            )
-        if not isinstance(payload, dict):
-            return self._failure(account, now, FetchState.SCHEMA_ERROR, "schema_error")
+            return _READ.failure(account, now, error, detail=_FAILURE_DETAILS.get(error.code))
         return self._snapshot(account, payload, now)
-
-    @staticmethod
-    def _credential_error(
-        account: Account, credential: ResolvedCredential | None, now: datetime
-    ) -> str | None:
-        if account.provider != _PROVIDER:
-            return "credential_mismatch"
-        if credential is None:
-            return "credential_unavailable"
-        try:
-            validate_credential_binding(_PROVIDER, credential)
-            bare = openai_session_key(credential.secret) == credential.secret
-        except DomainError:
-            return "credential_mismatch"
-        if (
-            not bare
-            or account.credential_kind != credential.credential_kind
-            or credential.organization_id != account.organization_id
-        ):
-            return "credential_mismatch"
-        if credential.expires_at is not None and credential.expires_at <= now:
-            return "credential_expired"
-        return None
 
     def _snapshot(self, account: Account, payload: dict, now: datetime) -> Snapshot:
         available = _amount(payload.get("total_available"))
@@ -242,32 +226,4 @@ class OpenAIPlatformProvider:
             if state == FetchState.OK
             else Diagnostic("partial_data" if usable else "schema_error"),
             organization_id=account.organization_id,
-        )
-
-    def _failure(
-        self,
-        account: Account,
-        now: datetime,
-        state: FetchState,
-        code: str,
-        *,
-        retry_at: datetime | None = None,
-    ) -> Snapshot:
-        return Snapshot(
-            account.id,
-            (
-                Metric(
-                    MetricId.OPENAI_AVAILABLE_BALANCE,
-                    _AVAILABLE_LABEL,
-                    MetricState.UNKNOWN,
-                    _SOURCE,
-                    detail=_FAILURE_DETAILS.get(code, _DEFAULT_FAILURE),
-                ),
-            ),
-            (),
-            state,
-            now,
-            retry_at=retry_at,
-            diagnostic=Diagnostic(code),
-            organization_id=account.organization_id if account.provider == _PROVIDER else None,
         )

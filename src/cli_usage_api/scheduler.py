@@ -1,4 +1,4 @@
-"""Bounded event-loop polling and presentation-only freshness calculations.
+"""Bounded event-loop polling, cancellation and provider start spacing.
 
 Clock.sleep uses monotonic elapsed time. Wall time is used only for observations
 and converting a server retry deadline once, never to schedule periodic work.
@@ -13,12 +13,10 @@ import asyncio
 import random
 import time
 from collections.abc import Callable, Collection, Iterable, Mapping
-from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Protocol
 
 from cli_usage_api import debuglog
-from cli_usage_api.accounts import credential_identity
 from cli_usage_api.credentials import CredentialResolutionError, CredentialResolver
 from cli_usage_api.domain import (
     POLL_FLOOR_SECONDS,
@@ -35,12 +33,35 @@ from cli_usage_api.domain import (
     metric_label_msg,
     utc_datetime,
 )
-from cli_usage_api.providers.base import Provider
+from cli_usage_api.observations import Freshness, credential_identity, freshness, same_generation
+from cli_usage_api.polling import PollState
+from cli_usage_api.provider_contract import Provider
 
-_SUCCESS = frozenset({FetchState.OK, FetchState.PARTIAL})
-_SUSPEND = frozenset(
-    {FetchState.AUTH_REQUIRED, FetchState.PERMISSION_DENIED, FetchState.UNCONFIGURED}
-)
+__all__ = [
+    "POLL_FLOOR_SECONDS",
+    "Account",
+    "Clock",
+    "CredentialResolutionError",
+    "CredentialResolver",
+    "Diagnostic",
+    "FetchState",
+    "Freshness",
+    "Metric",
+    "MetricState",
+    "Provider",
+    "ProviderId",
+    "Scheduler",
+    "Snapshot",
+    "SourceKind",
+    "SourceRef",
+    "SystemClock",
+    "TransportError",
+    "credential_identity",
+    "debuglog",
+    "freshness",
+    "metric_label_msg",
+    "utc_datetime",
+]
 
 
 class Clock(Protocol):
@@ -60,59 +81,6 @@ class SystemClock:
 
     async def sleep(self, seconds: float) -> None:
         await asyncio.sleep(seconds)
-
-
-@dataclass(frozen=True, slots=True)
-class Freshness:
-    age_seconds: float | None
-    attempted_age_seconds: float
-    stale: bool
-    reset_passed: bool
-    last_known: bool
-
-
-def freshness(
-    snapshot: Snapshot,
-    now: datetime,
-    poll_interval_seconds: int = 60,
-    *,
-    metric: Metric | None = None,
-) -> Freshness:
-    """Describe observed age without changing values or inventing a reset.
-
-    With a metric, only that row's reset is considered. Otherwise any elapsed
-    reset marks the account stale. A reset already passed at observation time
-    does not imply that a *later* observation has been missed.
-    """
-    now = utc_datetime(now)
-    fetched = snapshot.fetched_at
-    age = None if fetched is None else max(0.0, (now - fetched).total_seconds())
-    metrics = snapshot.metrics if metric is None else (metric,)
-    passed = fetched is not None and any(
-        row.reset_at is not None and fetched < row.reset_at <= now for row in metrics
-    )
-    return Freshness(
-        age_seconds=age,
-        attempted_age_seconds=max(0.0, (now - snapshot.attempted_at).total_seconds()),
-        stale=age is None or age > max(2 * poll_interval_seconds, 120) or passed,
-        reset_passed=passed,
-        last_known=fetched is not None and snapshot.fetch_state not in _SUCCESS,
-    )
-
-
-@dataclass(slots=True)
-class _AccountState:
-    account: Account
-    due: float
-    retry_deadline: float = 0.0
-    failures: int = 0
-    # Consecutive partial observations carrying a secondary request's embargo
-    # (e.g. Claude prepaid credits 429); drives a conservative escalating floor.
-    embargoes: int = 0
-    suspended: bool = False
-    pending: bool = False
-    snapshot: Snapshot | None = None
-    capability_done: bool = False
 
 
 class Scheduler:
@@ -158,14 +126,14 @@ class Scheduler:
         self._running = False
         self._closed = False
 
-    def _make_states(self, accounts: Iterable[Account]) -> dict[str, _AccountState]:
+    def _make_states(self, accounts: Iterable[Account]) -> dict[str, PollState]:
         states = {}
         for account in accounts:
             if account.id in states:
                 raise ValueError("Duplicate account ID.")
             if account.provider not in self._providers:
                 raise ValueError("Missing provider.")
-            states[account.id] = _AccountState(account, self._clock.monotonic())
+            states[account.id] = PollState(account, self._clock.monotonic())
         return states
 
     async def start(self) -> None:
@@ -200,30 +168,13 @@ class Scheduler:
             old = self._states.get(key)
             if old is None:
                 continue
-            if (
-                invalidate is not None
-                and key not in invalidate
-                and credential_identity(old.account) == credential_identity(state.account)
-            ):
-                # Same generation: due, embargo, suspension and in-flight work stay.
-                if state.account.enabled and not old.account.enabled:
-                    old.pending = True
-                    old.suspended = False
-                seconds = state.account.effective_poll_interval_seconds
-                if seconds < old.account.effective_poll_interval_seconds:
-                    # A shorter interval applies now; the retry embargo is separate
-                    # and never shortened.
-                    old.due = min(old.due, self._clock.monotonic() + seconds)
-                old.account = state.account
+            if same_generation(old.account, state.account, invalidate):
+                old.update_metadata(state.account, self._clock.monotonic())
                 states[key] = old
                 kept.add(key)
-                continue
-            if old.account.provider == state.account.provider:
-                state.retry_deadline = old.retry_deadline
-                state.failures = old.failures
-                state.embargoes = old.embargoes
-                if old.account == state.account:
-                    state.snapshot = old.snapshot
+            elif old.account.provider == state.account.provider:
+                # A login change cannot lift a server embargo or recover the old login's usage.
+                state.inherit_backoff(old)
         self._states = states
         for task, key in tuple(self._active.items()):
             if key not in kept:
@@ -247,7 +198,7 @@ class Scheduler:
                 break
             await asyncio.sleep(0)
 
-    def _deadline(self, state: _AccountState) -> float:
+    def _deadline(self, state: PollState) -> float:
         account = state.account
         return max(
             state.due,
@@ -315,32 +266,7 @@ class Scheduler:
             task.exception()  # Retrieve exceptions without logging unsafe adapter text.
         self._wake.set()
 
-    def _unknown_metrics(self, state: _AccountState) -> tuple[Metric, ...]:
-        previous = {row.id: row for row in state.snapshot.metrics} if state.snapshot else {}
-        source = SourceRef(SourceKind.UNRESOLVED, "scheduler.unobserved")
-        return tuple(
-            replace(
-                previous[key],
-                state=MetricState.UNKNOWN,
-                quota=None,
-                balance=None,
-                reset_at=None,
-                expires_at=None,
-                shared_pool_id=None,
-                detail=None,
-                share_percent=None,
-                spent=None,
-                spend_limit=None,
-                credits=None,
-                unlimited=False,
-                exact_balance=None,
-            )
-            if key in previous
-            else Metric(key, metric_label_msg(key), MetricState.UNKNOWN, source)
-            for key in self._providers[state.account.provider].metric_ids
-        )
-
-    def _failure(self, state: _AccountState, now: datetime, error: Exception) -> Snapshot:
+    def _failure(self, state: PollState, now: datetime, error: Exception) -> Snapshot:
         if isinstance(error, (TransportError, CredentialResolutionError)):
             fetch_state, code = error.fetch_state, error.code
             retry_at = getattr(error, "retry_at", None)
@@ -348,7 +274,7 @@ class Scheduler:
             fetch_state, code, retry_at = FetchState.PROVIDER_ERROR, "provider_error", None
         return Snapshot(
             state.account.id,
-            self._unknown_metrics(state),
+            state.unknown_metrics(self._providers[state.account.provider].metric_ids),
             (),
             fetch_state,
             now,
@@ -371,7 +297,7 @@ class Scheduler:
                 return
             await self._clock.sleep(remaining)
 
-    async def _fetch(self, state: _AccountState) -> None:
+    async def _fetch(self, state: PollState) -> None:
         account = state.account
         provider = self._providers[account.provider]
         now = self._clock.now()
@@ -392,81 +318,14 @@ class Scheduler:
             return
         # The adapter's own observation, before retained/unknown rows are merged.
         debuglog.snapshot(account.provider, result)
-        current = self._clock.monotonic()
-        if result.fetch_state in _SUCCESS:
-            present = {metric.id for metric in result.metrics}
-            missing = tuple(row for row in self._unknown_metrics(state) if row.id not in present)
-            # A partial observation may carry a secondary request's server retry
-            # deadline (e.g. Claude prepaid credits 429): keep the fresh rows but
-            # honour it as an embargo for the whole refresh, never shortened.
-            embargo = result.retry_at if result.fetch_state == FetchState.PARTIAL else None
-            result = replace(
-                result, metrics=result.metrics + missing, fetched_at=now, retry_at=embargo
-            )
-            state.failures = 0
-            state.retry_deadline = 0.0
-            if embargo is None:
-                state.embargoes = 0
-            else:
-                # Repeated secondary rate limits escalate like a primary 429
-                # (Claude 180, 360, 720, 900 s); a longer server deadline wins.
-                base = 180 if account.provider == ProviderId.CLAUDE_SUBSCRIPTION else 60
-                local = min(base * 2 ** min(state.embargoes, 3), 900)
-                state.embargoes += 1
-                wall = self._clock.now()
-                delay = max(float(local), (embargo - wall).total_seconds())
-                state.retry_deadline = current + delay
-                try:
-                    shown = wall + timedelta(seconds=delay)
-                except OverflowError:
-                    shown = datetime.max.replace(tzinfo=UTC)
-                result = replace(result, retry_at=max(embargo, shown))
-            # The current account: an interval edit may have landed mid-fetch.
-            seconds = state.account.effective_poll_interval_seconds
-            offset = self._rng.uniform(-seconds * 0.1, seconds * 0.1)
-            floor = seconds if account.provider in POLL_FLOOR_SECONDS else 30
-            interval = max(float(floor), seconds + offset)
-            state.due = current if state.pending else current + interval
-            state.due = max(state.due, state.retry_deadline)
-        elif result.fetch_state == FetchState.UPSTREAM_CONTRACT_MISSING:
-            state.capability_done = True
-        else:
-            previous = state.snapshot
-            if previous is not None and previous.fetched_at is not None:
-                result = replace(
-                    result,
-                    metrics=previous.metrics,
-                    grants=previous.grants,
-                    fetched_at=previous.fetched_at,
-                )
-            if result.fetch_state in _SUSPEND:
-                state.suspended = True
-                state.pending = False
-                result = replace(result, retry_at=None)
-            else:
-                base = min(60 * 2 ** min(state.failures, 4), 900)
-                if (
-                    account.provider == ProviderId.CLAUDE_SUBSCRIPTION
-                    and result.fetch_state == FetchState.RATE_LIMITED
-                ):
-                    base = min(180 * 2 ** min(state.failures, 3), 900)
-                if account.provider in POLL_FLOOR_SECONDS:
-                    base = max(base, account.effective_poll_interval_seconds)
-                state.failures += 1
-                delay = base + self._rng.uniform(0.0, base * 0.1)
-                if result.retry_at is not None:
-                    delay = max(delay, (result.retry_at - self._clock.now()).total_seconds())
-                state.retry_deadline = max(state.retry_deadline, current + delay)
-                state.due = state.retry_deadline
-                wall = self._clock.now()
-                try:
-                    retry_at = wall + timedelta(seconds=state.retry_deadline - current)
-                except OverflowError:
-                    # Float conversion may round datetime.max into year 10000.
-                    # Only presentation saturates; the monotonic embargo stays.
-                    retry_at = datetime.max.replace(tzinfo=UTC)
-                result = replace(result, retry_at=retry_at)
+        snapshot = state.record(
+            result,
+            provider.metric_ids,
+            attempted_at=now,
+            current=self._clock.monotonic(),
+            wall_time=self._clock.now,
+            rng=self._rng,
+        )
         if not provider.requires_credential:
             state.capability_done = True
-        state.snapshot = result
-        self._publish(result)
+        self._publish(snapshot)

@@ -1,9 +1,8 @@
 """Read-only, version-sensitive Claude Platform prepaid credit contract."""
 
-import re
-from dataclasses import dataclass
 from datetime import datetime
 
+from cli_usage_api.core.identity import is_cookie_value
 from cli_usage_api.domain import (
     REQUIRED_METRIC_IDS,
     Account,
@@ -28,44 +27,19 @@ from cli_usage_api.domain import (
     msg,
     parse_timestamp,
     safe_money,
-    sanitize_text,
+    sanitize_text,  # noqa: F401 - existing import path
     utc_datetime,
-    validate_credential_binding,
+    validate_credential_binding,  # noqa: F401 - existing module export
 )
-from cli_usage_api.transport import Transport
+from cli_usage_api.provider_contract import ORGANIZATION_ID, OrganizationChoice
+from cli_usage_api.providers.read import ProviderRead, mismatch, require_current
+from cli_usage_api.transport import CONSOLE_ORGANIZATIONS_PATH, Transport
 
 _PROVIDER = ProviderId.CLAUDE_PLATFORM
 _SOURCE = SourceRef(
     SourceKind.PRIVATE_HTTP, "claude.platform.prepaid.credits", version_sensitive=True
 )
 _LABELS = tuple(metric_label_msg(metric_id) for metric_id in REQUIRED_METRIC_IDS[_PROVIDER])
-_ORGANIZATION = re.compile(r"[A-Za-z0-9-]{1,64}")
-_COOKIE = re.compile(r"[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]+")
-
-
-@dataclass(frozen=True, slots=True)
-class OrganizationChoice:
-    """An explicit connection-screen choice, never an automatically saved selection."""
-
-    id: str
-    label: str
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.id, str) or _ORGANIZATION.fullmatch(self.id) is None:
-            raise DomainError("Invalid organization identifier.")
-        object.__setattr__(self, "label", sanitize_text(self.label, max_length=120))
-
-
-def _credential_error(credential: ResolvedCredential | None) -> str | None:
-    if credential is None:
-        return "credential_unavailable"
-    try:
-        validate_credential_binding(_PROVIDER, credential)
-    except DomainError:
-        return "credential_mismatch"
-    if _COOKIE.fullmatch(credential.secret) is None:
-        return "credential_mismatch"
-    return None
 
 
 def _units(payload: dict) -> tuple[str, int]:
@@ -133,6 +107,9 @@ def _category(
     )
 
 
+_READ = ProviderRead(_PROVIDER, _SOURCE, msg("common.balance_unavailable"))
+
+
 class ConsoleProvider:
     """Fetch selected-organization balances; discovery is a separate explicit action."""
 
@@ -145,11 +122,11 @@ class ConsoleProvider:
     async def discover_organizations(
         self, credential: ResolvedCredential
     ) -> tuple[OrganizationChoice, ...]:
-        failure = _credential_error(credential)
-        if failure is not None:
-            raise TransportError(FetchState.AUTH_REQUIRED, failure)
+        credential = _READ.bind(credential)
+        if not is_cookie_value(credential.secret):
+            raise mismatch()
         payload = await self._transport.get_json(
-            _PROVIDER, "/api/organizations", credential=credential
+            _PROVIDER, CONSOLE_ORGANIZATIONS_PATH, credential=credential
         )
         if not isinstance(payload, list):
             raise TransportError(FetchState.SCHEMA_ERROR, "schema_error")
@@ -163,7 +140,7 @@ class ConsoleProvider:
             organization_id = entry.get("uuid")
             if (
                 not isinstance(organization_id, str)
-                or _ORGANIZATION.fullmatch(organization_id) is None
+                or ORGANIZATION_ID.fullmatch(organization_id) is None
                 or organization_id in seen
             ):
                 raise TransportError(FetchState.SCHEMA_ERROR, "schema_error")
@@ -180,60 +157,52 @@ class ConsoleProvider:
         self, account: Account, credential: ResolvedCredential | None, now: datetime
     ) -> Snapshot:
         now = utc_datetime(now)
-        failure = _credential_error(credential)
-        if account.provider != _PROVIDER:
-            failure = "credential_mismatch"
-        if failure is None:
-            if account.credential_kind != credential.credential_kind:
-                failure = "credential_mismatch"
-            elif credential.expires_at is not None and credential.expires_at <= now:
-                failure = "credential_expired"
-            elif (
-                credential.organization_id is not None
-                and credential.organization_id != account.organization_id
-            ):
-                failure = "credential_mismatch"
-        if failure is not None:
-            return self._failure(account, now, FetchState.AUTH_REQUIRED, failure)
-        organization_id = account.organization_id
-        if not isinstance(organization_id, str) or _ORGANIZATION.fullmatch(organization_id) is None:
-            return self._failure(
-                account, now, FetchState.UNCONFIGURED, "organization_selection_required"
-            )
         try:
-            payload = await self._transport.get_json(
-                _PROVIDER,
-                f"/api/organizations/{organization_id}/prepaid/credits",
-                credential=credential,
+            credential = _READ.bind(credential, account)
+            if account.credential_kind != credential.credential_kind or not is_cookie_value(
+                credential.secret
+            ):
+                raise mismatch()
+            require_current(credential, now)
+            organization_id = account.organization_id
+            if (
+                credential.organization_id is not None
+                and credential.organization_id != organization_id
+            ):
+                raise mismatch()
+            if (
+                not isinstance(organization_id, str)
+                or ORGANIZATION_ID.fullmatch(organization_id) is None
+            ):
+                raise TransportError(FetchState.UNCONFIGURED, "organization_selection_required")
+            payload = await _READ.get(
+                self._transport, f"/api/organizations/{organization_id}/prepaid/credits", credential
             )
         except TransportError as error:
             if error.status == 404:
-                return self._failure(
-                    account, now, FetchState.PERMISSION_DENIED, "organization_selection_required"
+                error = TransportError(
+                    FetchState.PERMISSION_DENIED, "organization_selection_required"
                 )
-            return self._failure(
-                account, now, error.fetch_state, error.code, retry_at=error.retry_at
-            )
-        if not isinstance(payload, dict):
-            return self._failure(account, now, FetchState.SCHEMA_ERROR, "schema_error")
+            return _READ.failure(account, now, error)
         try:
             currency, exponent = _units(payload)
         except DomainError:
-            return self._failure(account, now, FetchState.SCHEMA_ERROR, "schema_error")
+            return _READ.failure(
+                account, now, TransportError(FetchState.SCHEMA_ERROR, "schema_error")
+            )
         categories = (
             _category(payload.get("tranches"), GrantCategory.PURCHASED, currency, exponent, now),
             _category(
                 payload.get("promo_tranches"), GrantCategory.PROMOTIONAL, currency, exponent, now
             ),
         )
-        try:
-            total = Money(payload.get("amount"), currency, exponent)
-        except DomainError:
-            total = None
+        raw_total = payload.get("amount")
+        total = Money(raw_total, currency, exponent) if type(raw_total) is int else None
         total_detail = None
+        purchased, promotional = categories[0][0], categories[1][0]
         difference = (
-            total.minor - sum(category[0].minor for category in categories)
-            if total is not None and all(category[0] is not None for category in categories)
+            total.minor - purchased.minor - promotional.minor
+            if total is not None and purchased is not None and promotional is not None
             else None
         )
         if difference and safe_money(gap := Money(difference, currency, exponent)):
@@ -286,33 +255,4 @@ class ConsoleProvider:
             if difference
             else None,
             organization_id=organization_id,
-        )
-
-    def _failure(
-        self,
-        account: Account,
-        now: datetime,
-        state: FetchState,
-        code: str,
-        *,
-        retry_at: datetime | None = None,
-    ) -> Snapshot:
-        return Snapshot(
-            account.id,
-            tuple(
-                Metric(
-                    metric_id,
-                    label,
-                    MetricState.UNKNOWN,
-                    _SOURCE,
-                    detail=msg("common.balance_unavailable"),
-                )
-                for metric_id, label in zip(self.metric_ids, _LABELS, strict=True)
-            ),
-            (),
-            state,
-            now,
-            retry_at=retry_at,
-            diagnostic=Diagnostic(code),
-            organization_id=account.organization_id if account.provider == _PROVIDER else None,
         )

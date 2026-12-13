@@ -60,6 +60,18 @@ def test_terminal_escape_stripping_and_fragmented_utf8():
     assert terminal.text() == "赠送余额"
 
 
+def test_prepared_state_only_exists_in_the_isolated_child_home():
+    def prepare(home):
+        (home / "prepared").write_text("temporary", encoding="utf-8")
+
+    read = "from pathlib import Path; print((Path.home() / 'prepared').read_text())"
+    with smoke.PtySession(child(read), prepare_home=prepare) as terminal:
+        home = Path(terminal.home.name)
+        terminal.expect("temporary")
+        terminal.wait_exit()
+    assert not home.exists()
+
+
 @pytest.mark.parametrize("content", [smoke.SECRET_SENTINEL, "Traceback (most recent call last)"])
 def test_capture_failures_never_include_transcript(content):
     terminal = smoke.PtySession([])

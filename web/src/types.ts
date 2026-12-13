@@ -3,39 +3,25 @@
 // strings and must stay strings: never parse them into a float for display.
 // Account-management types mirror the API v1 amendment (PLAN.md §18).
 
-export type ProviderId =
-  | "claude_subscription"
-  | "claude_platform"
-  | "codex_subscription"
-  | "grok_subscription"
-  | "openai_platform";
+import type {
+  credentialKinds,
+  fetchStates,
+  grantCategories,
+  joiners,
+  languages,
+  metricStates,
+  providerIds,
+  sourceKinds,
+} from "./generated/contract";
 
-export type CredentialKind =
-  | "claude_code_file"
-  | "grok_auth_file"
-  | "codex_auth_file"
-  | "console_session"
-  | "openai_platform_session"
-  | "manual_bearer"
-  | "api_key";
-
-export type MetricState = "ready" | "unknown" | "not_applicable" | "blocked";
-
-export type FetchState =
-  | "ok"
-  | "partial"
-  | "unconfigured"
-  | "auth_required"
-  | "permission_denied"
-  | "rate_limited"
-  | "network_error"
-  | "provider_error"
-  | "schema_error"
-  | "upstream_contract_missing";
-
-export type SourceKind = "private_http" | "offline_demo" | "unresolved";
-
-export type GrantCategory = "purchased" | "promotional";
+export type ProviderId = (typeof providerIds)[number];
+export type CredentialKind = (typeof credentialKinds)[number];
+export type MetricState = (typeof metricStates)[number];
+export type FetchState = (typeof fetchStates)[number];
+export type SourceKind = (typeof sourceKinds)[number];
+export type GrantCategory = (typeof grantCategories)[number];
+export type Lang = (typeof languages)[number];
+export type Joiner = (typeof joiners)[number];
 
 /** Exact decimal as emitted by Python's str(Decimal). */
 export type DecimalString = string;
@@ -85,9 +71,6 @@ export interface Grant {
  * keys with raw parameters; each surface renders them in its own language from
  * the shared catalog (src/i18n/messages.json). Money, dates and counts travel raw.
  */
-export type Lang = "zh" | "en";
-export type Joiner = "sentences" | "space" | "semicolon" | "middot" | "comma";
-/** int/pad2: number; text/raw/date: string; money: Money; cents: ExactMoney. */
 export type ParamValue = number | string | Money | ExactMoney;
 
 export interface Msg {

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import json
 import threading
 import time
@@ -21,6 +22,7 @@ import pytest
 from cli_usage_api import storage
 from cli_usage_api.credentials import CredentialResolver
 from cli_usage_api.domain import Account, CredentialKind, ProviderId
+from cli_usage_api.management.commits import PendingSave
 from cli_usage_api.operations import AccountOperations, OperationError
 from cli_usage_api.providers.console import OrganizationChoice
 from cli_usage_api.storage import AccountStore, ConfigCommittedError, CredentialStore
@@ -486,6 +488,49 @@ def console_create(prepare_id, choice_id="c1", persist=False):
             "persist": persist,
         },
     }
+
+
+async def test_prepare_provides_the_full_advertised_choice_lifetime_after_discovery(env):
+    clock = Clock()
+
+    async def discover(_credential):
+        clock.value += 12  # Time spent waiting for the provider, before the client gets an ID.
+        return WORK
+
+    ops, _, _ = make(env, discovery=discover, clock=clock)
+    try:
+        prepared = await ops.prepare(console_prepare())
+        clock.value += prepared["expires_in"] - 1
+        result = await ops.create(console_create(prepared["prepare_id"]))
+        assert result.account.organization_id == ORG
+    finally:
+        await ops.aclose()
+
+
+async def test_shutdown_during_discovery_cannot_leave_a_temporary_session(env):
+    started, finish = asyncio.Event(), asyncio.Event()
+
+    async def discover(_credential):
+        started.set()
+        await finish.wait()
+        return WORK
+
+    ops, _, credentials = make(env, discovery=discover)
+    task = asyncio.create_task(ops.prepare(console_prepare()))
+    try:
+        await asyncio.wait_for(started.wait(), 2)
+        await ops.aclose()
+        assert not credentials._session
+        finish.set()
+        with contextlib.suppress(OperationError):
+            await asyncio.wait_for(task, 2)
+        assert not credentials._session
+        assert env.store.load() == ()
+    finally:
+        finish.set()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await ops.aclose()
 
 
 async def test_console_prepare_singleton_is_explicit_and_session_save(env):
@@ -1473,3 +1518,19 @@ async def test_claude_credits_change_keeps_a_hidden_saved_file(env):
         422,
         "invalid_reference",
     )
+
+
+def test_consumed_save_cannot_replace_the_stored_secret_with_a_placeholder(env):
+    ops, _, credentials = make(env)
+    draft = account(
+        credential_kind=CredentialKind.MANUAL_BEARER, credential_ref=f"session:{uuid4()}"
+    )
+    pending = PendingSave(ops.service, draft, None, secret=BEARER)
+    assert BEARER not in repr(pending)
+    (saved,) = pending()
+    assert pending.secret is None
+    assert saved.credential_ref != draft.credential_ref
+    with pytest.raises(OperationError, match="save_failed"):
+        pending()
+    assert env.store.load() == (saved,)
+    assert credentials.get(saved.credential_ref) == BEARER

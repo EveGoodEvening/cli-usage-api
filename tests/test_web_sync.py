@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from cli_usage_api.domain import _text_from_dict
+from cli_usage_api.domain import message_from_dict
 from cli_usage_api.i18n import render
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,8 +15,8 @@ SCRIPT = ROOT / "scripts" / "sync_web_i18n.py"
 pytestmark = pytest.mark.skipif(not (ROOT / "web").is_dir(), reason="web/ is not present")
 
 
-def generator():
-    spec = importlib.util.spec_from_file_location("sync_web_i18n", SCRIPT)
+def generator(script: Path = SCRIPT):
+    spec = importlib.util.spec_from_file_location(script.stem, script)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -40,7 +40,7 @@ def test_vectors_decode_and_reproduce():
     langs = {item["lang"] for item in vectors}
     assert langs == {"zh", "en"}
     for item in vectors:
-        assert render(_text_from_dict(item["text"]), item["lang"]) == item["expected"]
+        assert render(message_from_dict(item["text"]), item["lang"]) == item["expected"]
     expected = {item["expected"] for item in vectors}
     # Grouped, signed money; half-even cents; plural and pad2 forms are all exercised.
     for text in (
@@ -74,3 +74,11 @@ def test_mock_is_language_neutral_demo_data():
             for metric in snapshot["metrics"]:
                 assert metric["source"]["kind"] == "offline_demo"
                 assert set(metric["label"]) == {"key", "params"}
+
+
+def test_generated_web_contract_matches_domain_and_form_policy():
+    module = generator(ROOT / "scripts" / "sync_web_contract.py")
+    assert (ROOT / "web/src/generated/contract.ts").read_text(
+        encoding="utf-8"
+    ) == module.generated()
+    assert module.main(["--check"]) == 0

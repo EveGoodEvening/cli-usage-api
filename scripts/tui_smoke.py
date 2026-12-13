@@ -22,6 +22,7 @@ import sys
 import tempfile
 import termios
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Self
 
@@ -35,12 +36,16 @@ class SmokeFailure(RuntimeError):
     """A curated failure that never includes captured terminal contents."""
 
 
-def installed_command(scenario: str) -> list[str]:
+def installed_usage() -> str:
     """Select the console script beside this interpreter, not another PATH install."""
     entry = Path(sys.executable).parent / "usage"
     if not entry.is_file() or not os.access(entry, os.X_OK):
         raise SmokeFailure("Installed usage entry point missing; run uv sync first.")
-    command = [str(entry), "--demo"]
+    return str(entry)
+
+
+def installed_command(scenario: str) -> list[str]:
+    command = [installed_usage(), "--demo"]
     if scenario == "errors":
         command.extend(("--scenario", "errors"))
     elif scenario != "healthy":
@@ -72,8 +77,15 @@ def isolated_environment(home: str) -> dict[str, str]:
 class PtySession:
     """One bounded, drained subprocess lifetime with unconditional kill/reap."""
 
-    def __init__(self, command: list[str], *, total_timeout: float = 45) -> None:
+    def __init__(
+        self,
+        command: list[str],
+        *,
+        total_timeout: float = 45,
+        prepare_home: Callable[[Path], None] | None = None,
+    ) -> None:
         self.command = command
+        self.prepare_home = prepare_home
         self.deadline = time.monotonic() + total_timeout
         self.capture = bytearray()
         self.process: subprocess.Popen | None = None
@@ -85,6 +97,8 @@ class PtySession:
     def __enter__(self) -> Self:
         try:
             self.home = tempfile.TemporaryDirectory(prefix="usage-pty-")
+            if self.prepare_home is not None:
+                self.prepare_home(Path(self.home.name))
             self.master, self.slave = pty.openpty()
             self.original = termios.tcgetattr(self.slave)
             self.resize(80, 24)
@@ -101,6 +115,12 @@ class PtySession:
         except BaseException:
             self.close()
             raise
+
+    @property
+    def child(self) -> subprocess.Popen:
+        if self.process is None:
+            raise SmokeFailure("The child process has not been started.")
+        return self.process
 
     def __exit__(self, *_exc) -> None:
         self.close()
@@ -168,7 +188,7 @@ class PtySession:
             if time.monotonic() >= until or self.eof:
                 raise SmokeFailure("Timed out waiting for a required rendered UI token.")
             self.drain(min(0.1, max(0, until - time.monotonic())))
-            if self.process.poll() is not None and token not in self.text():
+            if self.child.poll() is not None and token not in self.text():
                 raise SmokeFailure("Child exited before rendering a required UI token.")
 
     def send(self, value: bytes) -> None:
@@ -179,13 +199,13 @@ class PtySession:
 
     def wait_exit(self, *, timeout: float = 8) -> None:
         until = min(time.monotonic() + timeout, self.deadline)
-        while self.process.poll() is None:
+        while self.child.poll() is None:
             if time.monotonic() >= until:
                 raise SmokeFailure("Child did not exit within its drained shutdown deadline.")
             self.drain(min(0.1, max(0, until - time.monotonic())))
-        self.process.wait(timeout=1)
+        self.child.wait(timeout=1)
         self.drain(0.2)
-        if self.process.returncode != 0:
+        if self.child.returncode != 0:
             raise SmokeFailure("Installed usage child exited unsuccessfully.")
         self.check_capture()
 

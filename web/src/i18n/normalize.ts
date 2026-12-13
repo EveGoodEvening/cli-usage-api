@@ -9,16 +9,17 @@
 // declare dashboard `schema_version: 2`; an old web with such a server is
 // unsupported: deploy the web together with or after the server.
 
+import { messageLimits } from "../generated/contract";
 import type { Msg, MsgText, ParamValue } from "../types";
 import { exactMoneyCents, parseTime } from "../format";
 import { JOINER_NAMES, MAX_PARAMS, hasKey, paramsOf, type Joiner, type ParamType } from "./catalog";
 
-export const MAX_JOIN_PARTS = 16;
+export const MAX_JOIN_PARTS = messageLimits.parts;
 /** A join may nest joins this deep (domain.MAX_JOIN_DEPTH: text depth <= 3). */
-export const MAX_JOIN_DEPTH = 3;
+export const MAX_JOIN_DEPTH = messageLimits.depth;
 export const MAX_TEXT_NODES = 32;
-const MAX_TEXT = 120;
-const MAX_RAW = 1024;
+const MAX_TEXT = messageLimits.text;
+const MAX_RAW = messageLimits.raw;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;

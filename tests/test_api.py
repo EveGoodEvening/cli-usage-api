@@ -1274,6 +1274,21 @@ async def test_body_rules(tmp_path, token_store, token, no_keyring, headers, chu
     assert writable.store.load() == ()
 
 
+async def test_very_large_content_length_is_rejected_before_body_read(
+    tmp_path, token_store, token, no_keyring
+):
+    writable = Writable(tmp_path, token_store)
+    status, body, _ = await raw_call(
+        writable.app,
+        "POST",
+        "/api/v1/accounts",
+        json_headers(token, ("content-length", "9" * 5000)),
+        receive_fails=True,
+    )
+    assert (status, body) == (413, {"error": "payload_too_large"})
+    assert writable.store.load() == ()
+
+
 async def test_body_deadline_and_disconnect(tmp_path, token_store, token, no_keyring, monkeypatch):
     writable = Writable(tmp_path, token_store)
     monkeypatch.setattr(api, "BODY_TIMEOUT_SECONDS", 0.05)

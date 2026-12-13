@@ -11,9 +11,11 @@ from cli_usage_api.i18n.catalog import CATALOG
 SRC = Path(__file__).resolve().parent.parent / "src" / "cli_usage_api"
 CJK = re.compile(r"[　-〿一-鿿＀-￯]")
 NO_CJK = sorted(
-    [*SRC.joinpath("providers").glob("*.py")]
-    + [SRC / name for name in ("demo.py", "scheduler.py", "api.py", "domain.py")]
-)
+    path for folder in ("providers", "core", "http_api") for path in (SRC / folder).glob("*.py")
+) + [
+    SRC / name
+    for name in ("demo.py", "scheduler.py", "polling.py", "observations.py", "api.py", "domain.py")
+]
 PRODUCERS = sorted([*SRC.joinpath("providers").glob("*.py"), SRC / "demo.py"])
 
 

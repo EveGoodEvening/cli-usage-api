@@ -1,4 +1,4 @@
-// Domain meaning shared by every view. Mirrors src/cli_usage_api/app.py where the
+// Domain meaning shared by every view. Mirrors src/cli_usage_api/tui/dashboard.py where the
 // TUI already settled a rule (labels, Grok aggregate naming, nesting, hoisting).
 
 import type { AccountView, Dashboard, FetchState, Lang, Metric, ProviderId, Snapshot } from "./types";
@@ -7,8 +7,18 @@ import { hasKey } from "./i18n/catalog";
 import { renderText, tr, withoutKey } from "./i18n/render";
 import { UI } from "./i18n/ui";
 
-/** The Grok provider's generic missing-usage message (providers/grok.py MISSING_KEY). */
-export const GROK_MISSING_KEY = "grok.missing";
+import {
+  diagnosticCodes,
+  fetchStates,
+  grokMissingKey,
+  parseOnlyMetricIds,
+  providerIds,
+  requiredMetrics,
+  staleAfter,
+  visibleLabelIds,
+} from "./generated/contract";
+
+export const GROK_MISSING_KEY = grokMissingKey;
 
 /**
  * A known metric's dashboard label: the web-only short Console label, else the
@@ -21,27 +31,9 @@ export function knownLabel(id: string, lang: Lang = "zh"): string | null {
   return hasKey(key) ? tr(key, lang) : null;
 }
 
-const DISPLAYED_LABEL_IDS = [
-  "claude.subscription.five_hour",
-  "claude.subscription.weekly",
-  "claude.subscription.fable_weekly",
-  "claude.platform.purchased_balance",
-  "claude.platform.promotional_balance",
-  "claude.platform.total_balance",
-  "codex.subscription.weekly",
-  "codex.subscription.five_hour",
-  "codex.subscription.credits",
-  "claude.subscription.credit_balance",
-  "openai.platform.available_balance",
-  "openai.platform.paid_available_balance",
-  "grok.subscription.shared_pool",
-  "grok.product.build",
-  "grok.product.chat",
-];
-
 /** The zh dashboard labels by id (a view of the catalog). */
 export const METRIC_LABELS: Record<string, string> = Object.fromEntries(
-  DISPLAYED_LABEL_IDS.map((id) => [id, knownLabel(id, "zh") ?? id]),
+  visibleLabelIds.map((id) => [id, knownLabel(id, "zh") ?? id]),
 );
 
 /**
@@ -51,45 +43,45 @@ export const METRIC_LABELS: Record<string, string> = Object.fromEntries(
  * every provider extra visible (PLAN.md); mirrors app.PARSE_ONLY_METRIC_IDS.
  * The provider still emits them; only this consumer leaves them out.
  */
-export const PARSE_ONLY_METRIC_IDS: ReadonlySet<string> = new Set(["claude.subscription.extra_usage"]);
+export const PARSE_ONLY_METRIC_IDS: ReadonlySet<string> = new Set(parseOnlyMetricIds);
 
 /** A snapshot's metrics minus the parse-only ones. */
 export function displayedMetrics(snapshot: Snapshot | null | undefined): Metric[] {
   return (snapshot?.metrics ?? []).filter((m) => !PARSE_ONLY_METRIC_IDS.has(m.id));
 }
 
+function displayAccount(view: AccountView, serverTime: number | null): AccountView {
+  const { snapshot, freshness } = view;
+  if (!snapshot || !snapshot.metrics.some((m) => PARSE_ONLY_METRIC_IDS.has(m.id))) return view;
+
+  const metrics = displayedMetrics(snapshot);
+  const visible = { ...view, snapshot: { ...snapshot, metrics } };
+  // The API reports freshness across *all* rows. Remove a reset warning only
+  // when a hidden row alone caused it. Use the server's observation clock.
+  const fetched = parseTime(snapshot.fetched_at);
+  if (!freshness?.reset_passed || fetched === null || serverTime === null) return visible;
+  const passed = (metric: Metric) => {
+    const reset = parseTime(metric.reset_at);
+    return reset !== null && fetched < reset && reset <= serverTime;
+  };
+  if (metrics.some(passed) || !snapshot.metrics.some(passed)) return visible;
+  const interval = view.account.poll_interval_seconds;
+  const age = freshness.age_seconds;
+  if (typeof age !== "number" || !Number.isFinite(interval)) return visible;
+  const stale = age > Math.max(staleAfter.minimumSeconds, staleAfter.intervals * interval);
+  return { ...visible, freshness: { ...freshness, stale, reset_passed: false } };
+}
+
 /** The dashboard as the UI consumes it: parse-only metrics removed everywhere. */
 export function displayDashboard(dashboard: Dashboard): Dashboard {
-  return {
-    ...dashboard,
-    accounts: dashboard.accounts.map((view) =>
-      view.snapshot && view.snapshot.metrics.some((m) => PARSE_ONLY_METRIC_IDS.has(m.id))
-        ? { ...view, snapshot: { ...view.snapshot, metrics: displayedMetrics(view.snapshot) } }
-        : view,
-    ),
-  };
+  const now = parseTime(dashboard.server_time);
+  return { ...dashboard, accounts: dashboard.accounts.map((view) => displayAccount(view, now)) };
 }
 
 /** Required rows per provider, in display order (domain.REQUIRED_METRIC_IDS). */
-export const REQUIRED_METRICS: Record<ProviderId, string[]> = {
-  claude_subscription: [
-    "claude.subscription.five_hour",
-    "claude.subscription.weekly",
-    "claude.subscription.fable_weekly",
-  ],
-  claude_platform: [
-    "claude.platform.purchased_balance",
-    "claude.platform.promotional_balance",
-    "claude.platform.total_balance",
-  ],
-  codex_subscription: ["codex.subscription.weekly"],
-  grok_subscription: [
-    "grok.subscription.shared_pool",
-    "grok.product.build",
-    "grok.product.chat",
-  ],
-  openai_platform: ["openai.platform.available_balance"],
-};
+export const REQUIRED_METRICS: Record<ProviderId, string[]> = Object.fromEntries(
+  providerIds.map((provider) => [provider, [...requiredMetrics[provider]]]),
+) as Record<ProviderId, string[]>;
 
 /** Provider names in zh (UI.<lang>.providerNames has every language). */
 export const PROVIDERS: Record<ProviderId, { name: string; short: string; mark: string }> = {
@@ -100,36 +92,17 @@ export const PROVIDERS: Record<ProviderId, { name: string; short: string; mark: 
   openai_platform: { name: UI.zh.providerNames.openai_platform, short: "OpenAI", mark: "OA" },
 };
 
-export const PROVIDER_ORDER: ProviderId[] = [
-  "claude_subscription",
-  "claude_platform",
-  "codex_subscription",
-  "grok_subscription",
-  "openai_platform",
-];
+export const PROVIDER_ORDER: ProviderId[] = [...providerIds];
 
 export function providerInfo(provider: string, lang: Lang = "zh") {
-  const known = PROVIDERS[provider as ProviderId];
+  const known = Object.hasOwn(PROVIDERS, provider) && PROVIDERS[provider as ProviderId];
   if (!known) return { name: provider, short: provider, mark: provider.slice(0, 2) };
   return { ...known, name: UI[lang].providerNames[provider as ProviderId] };
 }
 
-const FETCH_STATES: FetchState[] = [
-  "ok",
-  "partial",
-  "unconfigured",
-  "auth_required",
-  "permission_denied",
-  "rate_limited",
-  "network_error",
-  "provider_error",
-  "schema_error",
-  "upstream_contract_missing",
-];
-
 /** zh fetch-state labels (a view of the catalog). */
 export const STATE_LABELS: Record<FetchState, string> = Object.fromEntries(
-  FETCH_STATES.map((state) => [state, stateLabel(state)]),
+  fetchStates.map((state) => [state, stateLabel(state)]),
 ) as Record<FetchState, string>;
 
 export function stateLabel(state: string, lang: Lang = "zh"): string {
@@ -155,32 +128,9 @@ export const REPEATS_STATE: ReadonlySet<string> = new Set([
   "unconfigured",
 ]);
 
-const DIAGNOSTIC_CODES = [
-  "credential_unavailable",
-  "credential_expired",
-  "credential_mismatch",
-  "unsafe_credential_file",
-  "credential_selection_required",
-  "secure_store_unavailable",
-  "organization_selection_required",
-  "forbidden_request",
-  "auth_required",
-  "permission_denied",
-  "rate_limited",
-  "network_error",
-  "provider_error",
-  "schema_error",
-  "response_too_large",
-  "partial_data",
-  "balance_mismatch",
-  "unconfigured",
-  "upstream_contract_missing",
-  "invalid_config",
-];
-
 /** zh diagnostic labels (a view of the catalog). */
 export const DIAGNOSTIC_LABELS: Record<string, string> = Object.fromEntries(
-  DIAGNOSTIC_CODES.map((code) => [code, diagnosticLabel(code)]),
+  diagnosticCodes.map((code) => [code, diagnosticLabel(code)]),
 );
 
 export function diagnosticLabel(code: string, lang: Lang = "zh"): string {
@@ -279,7 +229,8 @@ export function nestedMetricIds(metrics: Metric[]): Set<string> {
 export function orderedMetrics(view: AccountView): Array<{ id: string; metric: Metric | null }> {
   const metrics = displayedMetrics(view.snapshot);
   const byId = new Map(metrics.map((m) => [m.id, m]));
-  const required = REQUIRED_METRICS[view.account.provider] ?? [];
+  const provider = view.account.provider;
+  const required = Object.hasOwn(REQUIRED_METRICS, provider) ? REQUIRED_METRICS[provider] : [];
   const rows = required.map((id) => ({ id, metric: byId.get(id) ?? null }));
   for (const metric of metrics) {
     if (!required.includes(metric.id)) rows.push({ id: metric.id, metric });

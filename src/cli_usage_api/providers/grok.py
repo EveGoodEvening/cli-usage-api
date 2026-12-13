@@ -4,6 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from hashlib import sha256
 
+from cli_usage_api.core.messages import GROK_MISSING_KEY
 from cli_usage_api.domain import (
     REQUIRED_METRIC_IDS,
     Account,
@@ -25,19 +26,20 @@ from cli_usage_api.domain import (
     metric_label_msg,
     msg,
     parse_timestamp,
-    percent,
+    percent,  # noqa: F401 - existing module export
     raw,
     sanitize_text,
     utc_datetime,
-    validate_credential_binding,
+    validate_credential_binding,  # noqa: F401 - existing module export
 )
-from cli_usage_api.transport import Transport
+from cli_usage_api.providers.read import ProviderRead, mismatch, require_current, wire_percent
+from cli_usage_api.transport import GROK_BILLING_PATH, Transport
 
 _PROVIDER = ProviderId.GROK_SUBSCRIPTION
 _SOURCE = SourceRef(SourceKind.PRIVATE_HTTP, "grok.cli.billing.credits", version_sensitive=True)
 _LABELS = tuple(metric_label_msg(metric_id) for metric_id in REQUIRED_METRIC_IDS[_PROVIDER])
 # Consumers drop this key structurally (e.g. a hoisted shared-pool note).
-MISSING_KEY = "grok.missing"
+MISSING_KEY = GROK_MISSING_KEY
 _MISSING = msg(MISSING_KEY)
 _POOL_UNKNOWN = msg("grok.pool_unknown")
 _PERIODS = {
@@ -45,10 +47,6 @@ _PERIODS = {
     "monthly": "grok.period.monthly",
     "period": "grok.period.other",
 }
-
-
-def _percent(value: object) -> Decimal:
-    return percent(str(value) if type(value) is float else value)
 
 
 def _period(config: dict) -> tuple[str, datetime | None, bool]:
@@ -60,6 +58,8 @@ def _period(config: dict) -> tuple[str, datetime | None, bool]:
         "USAGE_PERIOD_TYPE_MONTHLY": "monthly",
     }.get(period.get("type") if isinstance(period.get("type"), str) else None, "period")
     end = period["end"] if "end" in period else config.get("billingPeriodEnd")
+    if not isinstance(end, str):
+        return label, None, True
     try:
         reset = parse_timestamp(end)
         if "start" in period:
@@ -86,7 +86,7 @@ def _products(
             return None
         try:
             value = entry.get("usagePercent", 0) if omitted_zero else entry.get("usagePercent")
-            products[name] = _percent(value)
+            products[name] = wire_percent(value)
         except DomainError:
             return None
     return products
@@ -95,6 +95,9 @@ def _products(
 def _product_id(name: str) -> str:
     encoded = name.encode("utf-8", errors="surrogatepass")
     return "grok.product.other." + sha256(encoded).hexdigest()
+
+
+_READ = ProviderRead(_PROVIDER, _SOURCE, _MISSING)
 
 
 class GrokProvider:
@@ -110,35 +113,19 @@ class GrokProvider:
         self, account: Account, credential: ResolvedCredential | None, now: datetime
     ) -> Snapshot:
         now = utc_datetime(now)
-        failure = None
-        if account.provider != _PROVIDER:
-            failure = "credential_mismatch"
-        elif credential is None:
-            failure = "credential_unavailable"
-        else:
-            try:
-                validate_credential_binding(_PROVIDER, credential)
-                if (
-                    account.credential_kind != credential.credential_kind
-                    or credential.secret.startswith("xai-")
-                ):
-                    failure = "credential_mismatch"
-                elif credential.expires_at is not None and credential.expires_at <= now:
-                    failure = "credential_expired"
-            except DomainError:
-                failure = "credential_mismatch"
-        if failure is not None:
-            return self._failure(account, now, FetchState.AUTH_REQUIRED, failure)
         try:
-            payload = await self._transport.get_json(
-                _PROVIDER, "/v1/billing?format=credits", credential=credential
-            )
+            credential = _READ.bind(credential, account)
+            if (
+                account.credential_kind != credential.credential_kind
+                or credential.secret.startswith("xai-")
+            ):
+                raise mismatch()
+            require_current(credential, now)
+            payload = await _READ.get(self._transport, GROK_BILLING_PATH, credential)
+            if not isinstance(payload.get("config"), dict):
+                raise TransportError(FetchState.SCHEMA_ERROR, "schema_error")
         except TransportError as error:
-            return self._failure(
-                account, now, error.fetch_state, error.code, retry_at=error.retry_at
-            )
-        if not isinstance(payload, dict) or not isinstance(payload.get("config"), dict):
-            return self._failure(account, now, FetchState.SCHEMA_ERROR, "schema_error")
+            return _READ.failure(account, now, error)
         config = payload["config"]
         period, reset, bad_period = _period(config)
         # BYOS's weekly billing parser and ProtoJSON omit default-valued
@@ -151,7 +138,7 @@ class GrokProvider:
                 if omitted_zero
                 else config.get("creditUsagePercent")
             )
-            aggregate = _percent(value)
+            aggregate = wire_percent(value)
         except DomainError:
             aggregate = None
         unified = config.get("isUnifiedBillingUser") is True
@@ -229,26 +216,4 @@ class GrokProvider:
             diagnostic=Diagnostic("schema_error" if not usable else "partial_data")
             if partial
             else None,
-        )
-
-    def _failure(
-        self,
-        account: Account,
-        now: datetime,
-        state: FetchState,
-        code: str,
-        *,
-        retry_at: datetime | None = None,
-    ) -> Snapshot:
-        return Snapshot(
-            account_id=account.id,
-            metrics=tuple(
-                Metric(metric_id, label, MetricState.UNKNOWN, _SOURCE, detail=_MISSING)
-                for metric_id, label in zip(self.metric_ids, _LABELS, strict=True)
-            ),
-            grants=(),
-            fetch_state=state,
-            attempted_at=now,
-            retry_at=retry_at,
-            diagnostic=Diagnostic(code),
         )

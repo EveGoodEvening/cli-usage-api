@@ -157,6 +157,13 @@ describe("request deadline", () => {
     vi.useRealTimers();
   });
 
+  it.each([401, 429])("cancels the unused body of a %i response", async (status) => {
+    const { stream, wasCancelled } = stalledStream();
+    const client = createHttpClient(creds, async () => new Response(stream, { status }));
+    await expect(client.dashboard()).rejects.toMatchObject({ status });
+    expect(wasCancelled()).toBe(true);
+  });
+
   it("times out a response whose body stalls after the headers", async () => {
     vi.useFakeTimers();
     const { fetchMock, wasCancelled } = stalledBody();

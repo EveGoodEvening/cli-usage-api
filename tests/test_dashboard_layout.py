@@ -872,6 +872,43 @@ async def test_claude_extra_usage_is_parse_only_and_never_displayed(size):
         await pilot.press("q")
 
 
+async def test_parse_only_reset_does_not_change_dashboard_freshness():
+    app = UsageApp(mode="demo")
+    now = datetime(2026, 10, 28, 12, tzinfo=UTC)
+    app.now = lambda: now
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.pause()
+        account, weekly = row(app, MetricId.CLAUDE_WEEKLY)
+        observed = now - timedelta(seconds=10)
+        visible = replace(app._metric(account, weekly), reset_at=None)
+        snapshot = replace(
+            app.snapshots[account.id],
+            attempted_at=observed,
+            fetched_at=observed,
+            metrics=(visible,),
+        )
+        app.publish_snapshot(snapshot)
+
+        def dashboard():
+            return (
+                str(app.status_line.content),
+                header(app, account),
+                [
+                    (prompt(app, item), app.details(*item))
+                    for item in app.rows
+                    if item[0] == account
+                ],
+            )
+
+        before = dashboard()
+        hidden = replace(
+            visible, id=MetricId.CLAUDE_EXTRA_USAGE, reset_at=now - timedelta(seconds=1)
+        )
+        app.publish_snapshot(replace(snapshot, metrics=(visible, hidden)))
+        assert hidden in app.snapshots[account.id].metrics
+        assert dashboard() == before
+
+
 ROUNDED = "已舍入到分"
 OPENAI = Account(
     id="77777777-7777-4777-8777-777777777777",

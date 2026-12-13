@@ -30,12 +30,13 @@ from cli_usage_api.domain import (
     metric_label_msg,
     msg,
     parse_timestamp,
-    percent,
+    percent,  # noqa: F401 - existing module export
     safe_money,
     utc_datetime,
-    validate_credential_binding,
+    validate_credential_binding,  # noqa: F401 - existing module export
 )
-from cli_usage_api.providers.console import OrganizationChoice
+from cli_usage_api.provider_contract import OrganizationChoice
+from cli_usage_api.providers.read import ProviderRead, mismatch, require_current, wire_percent
 from cli_usage_api.transport import (
     CLAUDE_PROFILE_PATH,
     CLAUDE_USAGE_PATH,
@@ -77,7 +78,7 @@ def _window(
         raw = value.get("used_percentage")
     try:
         # Transport preserves fractional JSON numbers as exact Decimals.
-        used = percent(str(raw) if type(raw) is float else raw)
+        used = wire_percent(raw)
     except DomainError:
         return None
     try:
@@ -208,7 +209,7 @@ def _extra_usage(payload: dict) -> Metric | None:
         if minor is None:
             notes.append(msg(invalid))
             return None
-        if exponent is None:
+        if currency is None or exponent is None:
             return None
         return Money(minor, currency, exponent)
 
@@ -228,11 +229,7 @@ def _extra_usage(payload: dict) -> Metric | None:
     utilization = raw.get("utilization")
     if has_cap and utilization is not None:
         try:
-            quota = QuotaValue(
-                used_percent=percent(
-                    str(utilization) if type(utilization) is float else utilization
-                )
-            )
+            quota = QuotaValue(used_percent=wire_percent(utilization))
         except DomainError:
             notes.append(msg("claude.extra.utilization_invalid"))
     return Metric(
@@ -317,7 +314,9 @@ def _promo_summary(raw: object, currency: str, exponent: int, now: datetime) -> 
         active, invalid = 0, True
     return join(
         Joiner.SENTENCES,
-        msg("claude.promo.active", amount=amount, count=active, date=nearest) if active else None,
+        msg("claude.promo.active", amount=amount, count=active, date=nearest)
+        if active and nearest is not None
+        else None,
         msg("claude.promo.expired", count=expired) if expired else None,
         msg("claude.promo.invalid") if invalid else None,
     )
@@ -337,10 +336,10 @@ def _credit_balance(payload: object, now: datetime) -> Metric:
             if raw_amount is not None
             else msg("claude.credits.amount_missing")
         )
-    if currency is None:
+    if currency is None or exponent is None:
         notes.append(msg("claude.credits.currency_unsupported"))
-    if amount is None or currency is None:
-        return _credits_unknown(join(Joiner.SENTENCES, *notes))
+    if amount is None or currency is None or exponent is None:
+        return _credits_unknown(join(Joiner.SENTENCES, *notes) or _CREDITS_FALLBACK)
     reload = payload.get("auto_reload_settings")
     enabled = reload.get("enabled") if isinstance(reload, dict) else None
     if type(enabled) is bool:
@@ -363,16 +362,7 @@ def _credit_balance(payload: object, now: datetime) -> Metric:
     )
 
 
-def _credential_error(credential: ResolvedCredential | None, now: datetime) -> str | None:
-    if credential is None:
-        return "credential_unavailable"
-    try:
-        validate_credential_binding(_PROVIDER, credential)
-    except DomainError:
-        return "credential_mismatch"
-    if credential.expires_at is not None and credential.expires_at <= now:
-        return "credential_expired"
-    return None
+_READ = ProviderRead(_PROVIDER, _SOURCE, _MISSING)
 
 
 class ClaudeProvider:
@@ -397,11 +387,8 @@ class ClaudeProvider:
         The profile reports a single organization, so this yields at most one
         choice; the caller must still ask the user to confirm it. Never polled.
         """
-        failure = _credential_error(
-            credential, utc_datetime(now) if now is not None else datetime.now(UTC)
-        )
-        if failure is not None:
-            raise TransportError(FetchState.AUTH_REQUIRED, failure)
+        credential = _READ.bind(credential)
+        require_current(credential, utc_datetime(now) if now is not None else datetime.now(UTC))
         payload = await self._transport.get_json(
             _PROVIDER, CLAUDE_PROFILE_PATH, credential=credential
         )
@@ -429,28 +416,18 @@ class ClaudeProvider:
         self, account: Account, credential: ResolvedCredential | None, now: datetime
     ) -> Snapshot:
         now = utc_datetime(now)
-        failure = _credential_error(credential, now)
-        if account.provider != _PROVIDER or (
-            failure is None
-            and (
-                account.credential_kind != credential.credential_kind
-                # The credits read is bound to the account's saved organization.
-                or credential.organization_id != account.organization_id
-            )
-        ):
-            failure = "credential_mismatch"
-        if failure is not None:
-            return self._failure(account, now, FetchState.AUTH_REQUIRED, failure)
         try:
-            payload = await self._transport.get_json(
-                _PROVIDER, CLAUDE_USAGE_PATH, credential=credential
-            )
+            credential = _READ.bind(credential, account)
+            require_current(credential, now)
+            # The credits read is bound to the account's saved organization.
+            if (
+                account.credential_kind != credential.credential_kind
+                or credential.organization_id != account.organization_id
+            ):
+                raise mismatch()
+            payload = await _READ.get(self._transport, CLAUDE_USAGE_PATH, credential)
         except TransportError as error:
-            return self._failure(
-                account, now, error.fetch_state, error.code, retry_at=error.retry_at
-            )
-        if not isinstance(payload, dict):
-            return self._failure(account, now, FetchState.SCHEMA_ERROR, "schema_error")
+            return _READ.failure(account, now, error)
         fable, conflict = _fable(payload)
         windows = (_window(payload.get("five_hour")), _window(payload.get("seven_day")), fable)
         metrics = []
@@ -490,7 +467,7 @@ class ClaudeProvider:
                 metrics.append(extra)
             if account.organization_id is not None:
                 # Only after a usable 2xx usage payload; never after a failure.
-                credits, retry_at = await self._credits(account, credential, now)
+                credits, retry_at = await self._credits(account.organization_id, credential, now)
                 metrics.append(credits)
                 if credits.state != MetricState.READY:
                     partial = True
@@ -510,11 +487,11 @@ class ClaudeProvider:
         )
 
     async def _credits(
-        self, account: Account, credential: ResolvedCredential, now: datetime
+        self, organization_id: str, credential: ResolvedCredential, now: datetime
     ) -> tuple[Metric, datetime | None]:
         try:
             payload = await self._transport.get_json(
-                _PROVIDER, claude_credits_path(account.organization_id), credential=credential
+                _PROVIDER, claude_credits_path(organization_id), credential=credential
             )
         except TransportError as error:
             code = "organization_not_found" if error.status == 404 else error.code
@@ -526,26 +503,3 @@ class ClaudeProvider:
                 retry_at = now + _CREDITS_RATE_LIMIT_COOLDOWN
             return _credits_unknown(detail), retry_at
         return _credit_balance(payload, now), None
-
-    def _failure(
-        self,
-        account: Account,
-        now: datetime,
-        state: FetchState,
-        code: str,
-        *,
-        retry_at: datetime | None = None,
-    ) -> Snapshot:
-        return Snapshot(
-            account_id=account.id,
-            metrics=tuple(
-                Metric(metric_id, label, MetricState.UNKNOWN, _SOURCE, detail=_MISSING)
-                for metric_id, label in zip(self.metric_ids, _LABELS, strict=True)
-            ),
-            grants=(),
-            fetch_state=state,
-            attempted_at=now,
-            retry_at=retry_at,
-            diagnostic=Diagnostic(code),
-            organization_id=account.organization_id if account.provider == _PROVIDER else None,
-        )

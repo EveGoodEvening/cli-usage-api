@@ -52,8 +52,22 @@ npm run dev:mock       # VITE_MOCK=1，使用内置 DEMO 合成数据，令牌�
 ```bash
 npm run typecheck
 npm run lint
-npm test               # vitest：格式化、存储/鉴权、API 客户端、指标语义、账号表单与排序
+npm test -- --maxWorkers=1  # vitest：格式化、存储/鉴权、API 客户端、指标语义、账号表单与排序
 npm run build          # 输出到 dist/
+```
+
+[维护指南](../docs/architecture.md) 列出了常见改动的入口和验证方法。
+`src/api.ts` 和 `src/accountForm.ts` 保留客户端和表单的导出，具体实现分别在
+`src/http/` 和 `src/accounts/`。React 组件位于 `src/components/`。
+
+服务商、凭据类型、必需指标、轮询下限和字段限制由 Python 规则生成到
+`src/generated/contract.ts`。文案、渲染用例和演示数据由单独的脚本同步。
+在完整仓库的根目录检查同步状态，修改源规则后移除 `--check` 重新生成并提交差异。
+独立构建 Web 时无需 Python。
+
+```sh
+uv run python scripts/sync_web_contract.py --check
+uv run python scripts/sync_web_i18n.py --check
 ```
 
 ### 图标

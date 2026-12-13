@@ -2,6 +2,11 @@
 
 ## 0. Status, purpose, and scheduling authority
 
+**Architecture update (2026-12-12).** [§22](#22-maintainability-refactor) covers
+the current user-requested refactor, preserved interfaces, bug fixes and local
+verification. See the [maintenance guide](docs/architecture.md) for change paths.
+The earlier implementation ledgers describe their own revisions.
+
 **Latest maintenance authority (2026-10-29): §12 covers the user's Codex display cleanup, Claude polling/rate-limit investigation, and Grok compatibility repair against BYOS; §13 covers the default Nord theme and remembered theme selection; §14 separates Claude Platform balance mismatches from partial data. These sections supersede earlier rules only where stated. Historical gates/reviews below remain historical, not proof of these changes or authenticated compatibility.**
 
 **Supply-chain amendment (2026-10-29): §16 records the user's accepted audit fixes
@@ -2314,3 +2319,134 @@ fixed-point detail (`精确金额`). Only the integer part is grouped; sign, dec
 half-even rounding are unchanged (`999.995` → `1,000.00`, `-0.001` → `-0.00`).
 None of these helpers feeds snapshots, API JSON, config or debug-log values, which
 stay exact and ungrouped. Offline gates only; no live acceptance is implied.
+
+## 22. Maintainability refactor
+
+The 2026-12-12 request prioritizes maintainability while preserving features,
+logic and interfaces except for bug fixes. The comparison revision is
+`a428e27e624e1987847b465d58dac159b1b3d0ba`. A disk format change was allowed.
+Existing account, preference and token formats still work without migration.
+No project dependency, lockfile, provider endpoint, metric definition, CLI
+syntax or HTTP schema change was needed.
+
+### 22.1 Responsibilities and compatibility
+
+- The [maintenance guide](docs/architecture.md) maps each change to its owner
+  and tests. The domain owns immutable data and codecs. The shared provider
+  policy drives Python consumers and the checked-in Web contract. The provider
+  protocol and discovery capabilities load independently of concrete adapters.
+  Importing one adapter no longer loads the registry, the other adapters or
+  the OS keyring.
+- The scheduler coordinates asynchronous work. Per-account transitions, retry
+  deadlines and observation retention have separate, independently testable
+  rules. Storage, credential resolution and opt-in renewal have distinct owners.
+- Account writes use the existing service and host lock. HTTP request validation,
+  discovery, temporary choice storage and shielded commits have explicit
+  lifetimes. The standalone server and the embedded mirror share the dashboard
+  projection. The embedded server still uses the TUI scheduler.
+- Terminal rendering indexes each account's metrics once and reuses a measured
+  layout for the refresh. Browser requests, form drafts, saves, drag handling
+  and the ordered write queue are separate from the React views.
+- The earlier Python import paths remain usable. Physical definition modules
+  can differ for introspection. A comparison of 283 public definitions across
+  26 modules, including signatures of existing methods, found two refinements.
+  `Parser.error` now correctly declares its always-raising return as `Never`.
+  `AccountManagerScreen.action_toggle()` keeps the no-argument shortcut and
+  accepts Textual's optional attribute action. CLI help matched for the command
+  trees and the keepalive entry. A TypeScript comparison found all 335 existing
+  Web exports present and assignable in both directions.
+- The Python comparison covers project definitions and entry points. Incidental
+  imports from typing and Textual (for example `accounts.ComposeResult`) may
+  disappear from a module's globals. Resolving annotations on seven entire
+  Textual subclasses still encounters an inherited `Message` forward reference
+  on this dependency version, as at baseline. Four previously unresolved
+  annotations on the project's message rendering functions now resolve.
+
+### 22.2 Corrections covered by regressions
+
+- Explicitly submitting a login file invalidates the scheduler's cached
+  observation even for the same path. A subsequent failed read cannot restore
+  quota from an earlier login. Same-provider retry deadlines survive.
+- Changing sources clears unsafe draft credentials and invalid selections.
+  Ignore late discovery results after an input change. Apply the same manual
+  credential value checks in the TUI. A successful prepare returns its full
+  advertised lifetime. Shutdown also releases in-flight temporary references.
+- After a Web conflict, merge untouched metadata individually. Keep an explicitly
+  chosen credential kind with its file or secret input, even if it matched the
+  original kind and another client changed the stored source. Discard old choices
+  and show the file that the next Grok discovery will actually read.
+- Oversized numeric inputs surface bounded domain, CLI and HTTP errors.
+  Deeply nested debug bodies stay unloggable even on interpreters whose JSON
+  decoder hits its recursion limit first. The browser cancels unused 401 and
+  429 response bodies. Hidden metric resets cannot add a visible stale warning.
+- Keepalive drops its private retry backup on logout and reaps a launched child
+  if the child tracking callback fails. Source archives include the Python
+  scripts loaded by the harness tests, the runtime pin and the lock.
+
+### 22.3 Exercised offline and local acceptance
+
+- Baseline with locked development dependencies passed 2,359 Python tests in
+  141.84 s and 234 Web tests. The unmodified baseline tests also passed against
+  the refactor, with 2,361 Python cases (two additional checks discovered from
+  the new provider helper module) and 234 Web cases.
+- With uv 0.13.6 and Python 3.12.16, `uv lock --check`, `uv sync --locked --group dev`,
+  `uv run ruff check .`, `uv run ruff format --check .` (134 files), both sync
+  scripts with `--check` and `uv run pytest -q` passed (2,421 in 132.86 s).
+  Isolated ty 1.4.0 found zero diagnostics for `src scripts`. The original
+  `src` alone had 169.
+- `uv build` produced a wheel matching all 88 package files and a source
+  archive matching all 147 expected sources, resources, scripts, tests and
+  configuration files byte for byte. An offline locked install from the
+  unpacked archive passed all 33 architecture and harness tests and both
+  installed-entry smoke scripts.
+- Installed the wheel into separate locked environments, checked that imports
+  came from `site-packages` and exercised both installed commands. The same
+  2,421 tests passed on Python 3.11.17 (133.77 s), 3.12.16 (134.50 s),
+  3.13.18 (123.03 s) and 3.14.4 (121.20 s). Both smoke scripts also passed
+  on each of the four wheel installs. The pinned development and production
+  target remains 3.12.16.
+- In isolated interpreters with site packages disabled (`-I -S`), Python
+  3.11.17, 3.12.16, 3.13.18 and 3.14.4 loaded the data model, provider
+  protocol and both demo scenarios directly from the wheel. All 15 demo
+  snapshots round-tripped and labels for all 46 metrics rendered in both
+  languages. The full TUI and HTTP server still use the declared dependencies.
+- With Node 22.23.5, `npm run typecheck`, `npm test -- --maxWorkers=1` (249 in
+  17 files), `npm run lint` and `npm run build` passed. A separate clean
+  `npm ci` with lifecycle scripts disabled produced identical production files.
+- Local Docker BuildKit exports using the repository ignore rules and COPY
+  inputs retained all 88 backend package files and 78 Web source files.
+  Using those inputs on the host, the two locked `--no-dev` sync steps with
+  a non-editable install passed both smoke scripts. The Web build matched
+  the workspace byte for byte with the same `VITE_API_BASE_URL` setting,
+  both unset and explicitly empty. These checks used scratch build stages,
+  without rebuilding the full runtime images or installing first-party CLIs.
+- Temporary comparisons against the baseline matched 1,261 synthetic provider
+  cases (serialized snapshots and ordered outbound requests) and 2,880 local
+  ASGI responses (status, ordered headers and body) across routes, methods,
+  modes, origins and authentication states. Another 1,512 local account API
+  responses matched across all five providers, including successful edits,
+  discovery and rejected inputs. That comparison normalized generated IDs,
+  revision digests and prepare handles. No upstream calls were made.
+- Across two languages, two demo scenarios, eight sizes and four clock offsets,
+  all 128 terminal render comparisons matched. Chromium comparisons of account
+  list and editor HTML and screenshots matched in both languages. Separate
+  local tests exercised queued ordering, late discovery, cancellation and forms,
+  including a source conflict with a custom path and a second confirmation.
+- `uv run python scripts/tui_smoke.py` passed all four installed-entry demo
+  cases with rendered data, resize, normal or Ctrl-C exit and terminal
+  restoration. `uv run python scripts/api_smoke.py` passed both installed API
+  modes. Chromium against the real loopback `usage --api` and built Web app
+  exercised create, concurrent edit with 409 and rebase, retry, reorder, delete
+  and reload. Saved labels and order matched the API, edited labels appeared
+  in the terminal and the terminal was restored. Only isolated, disabled,
+  credential-free accounts and a temporary local API token were used.
+- `uv run python scripts/benchmark_dashboard.py` measured synthetic 120 × 40
+  terminal refreshes on the same host. Medians across three runs per revision,
+  each with seven warmed samples, were 3.65 → 1.64 ms for 15 rows, 26.98 → 6.34 ms
+  for 60 rows and 124.91 → 15.98 ms for 150 rows. The benchmark includes
+  formatting, layout and widget updates. Startup, I/O and terminal paint are
+  outside the measurement.
+
+These are local results for this worktree. Authenticated upstream usage, OS
+keyring integration with real secrets and cloud deployment remain unexercised
+in this refactor. Historical live acceptance items retain their prior status.

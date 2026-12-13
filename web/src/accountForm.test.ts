@@ -3,8 +3,10 @@ import {
   allowedKinds,
   canKeepCredits,
   createBody,
+  creditsSection,
   defaultKind,
   editDraft,
+  fileReference,
   formEscape,
   needsPrepare,
   needsSecret,
@@ -17,6 +19,7 @@ import {
   validateDraft,
   validReference,
   withKind,
+  withSource,
   type Draft,
 } from "./accountForm";
 import type { AccountConfig } from "./types";
@@ -52,6 +55,14 @@ describe("kinds", () => {
     expect(allowedKinds("claude_platform")).toEqual(["console_session", "api_key"]);
     expect(allowedKinds("codex_subscription")).toEqual(["codex_auth_file"]);
     expect(allowedKinds("grok_subscription")).toEqual(["grok_auth_file", "manual_bearer", "api_key"]);
+  });
+
+  it("can edit metadata for a server provider this client does not yet know", () => {
+    const original = account({ provider: "future_provider" as AccountConfig["provider"], credential_kind: null });
+    const draft = editDraft(original, false);
+    expect(allowedKinds(original.provider)).toEqual([]);
+    expect(creditsSection(draft, original)).toBe(false);
+    expect(updateBody({ ...draft, label: "New name" }, original)).toEqual({ label: "New name" });
   });
 
   it("defaults each provider to its first-party source", () => {
@@ -245,6 +256,57 @@ describe("conflict retry", () => {
     expect(rebased.prepareId).toBeNull();
     expect(rebased.choiceId).toBeNull();
   });
+
+  it("keeps an explicitly chosen file and its path together when the server switches kinds", () => {
+    const before = account();
+    const after = account({ credential_kind: "manual_bearer", storage: "session", reference: null });
+    const base = editDraft(before, false);
+    const edited: Draft = { ...base, source: "set", reference: "custom", path: "/h/.claude/.credentials.json" };
+    const rebased = rebaseDraft(edited, base, editDraft(after, false));
+    expect(validateDraft(rebased, after)).toEqual({});
+    expect(updateBody(rebased, after)).toEqual({
+      source: { credential_kind: "claude_code_file", reference: edited.path },
+    });
+  });
+
+  it("never reinterprets an API key draft as a bearer after a conflict", () => {
+    const base = editDraft(account({ credential_kind: "api_key", storage: "session", reference: null }), false);
+    const after = account({ credential_kind: "manual_bearer", storage: "session", reference: null });
+    const edited: Draft = { ...base, source: "set", secret: SECRET };
+    const rebased = rebaseDraft(edited, base, editDraft(after, false));
+    expect(updateBody(rebased, after).source?.credential_kind).toBe("api_key");
+    // The form clears a secret on submission. A retry must ask for the key again.
+    const retry = rebaseDraft({ ...edited, secret: "" }, base, editDraft(after, false));
+    expect(validateDraft(retry, after).secret).toBe("secret");
+  });
+
+  it("can follow a changed saved source on a metadata-only edit", () => {
+    const base = editDraft(account(), true);
+    const after = account({ credential_kind: "manual_bearer", storage: "session", reference: null, organization_selected: true });
+    const rebased = rebaseDraft({ ...base, label: "Edited" }, base, editDraft(after, true));
+    expect(rebased).toMatchObject({ kind: "manual_bearer", source: "keep", credits: "keep" });
+    expect(updateBody(rebased, after)).toEqual({ label: "Edited" });
+  });
+
+  it("requires a fresh scope when the saved Grok file disappears", () => {
+    const before = account({ provider: "grok_subscription", credential_kind: "grok_auth_file" });
+    const after = account({ provider: "grok_subscription", credential_kind: "api_key", storage: "session", reference: null });
+    const base = editDraft(before, false);
+    const edited: Draft = { ...base, source: "set", reference: "current", prepareId: "old", choiceId: "c1" };
+    const rebased = rebaseDraft(edited, base, editDraft(after, false));
+    expect(rebased).toMatchObject({ kind: "grok_auth_file", reference: "default", prepareId: null, choiceId: null });
+    expect(validateDraft(rebased, after).choice).toBe("choice");
+  });
+
+  it("shows the same file that discovery will read after the server detaches a Grok login", () => {
+    const base = editDraft(account({ provider: "grok_subscription", credential_kind: "grok_auth_file" }), false);
+    const after = account({ provider: "grok_subscription", credential_kind: null, storage: "none", reference: null });
+    const edited: Draft = { ...base, source: "set", reference: "current", prepareId: "old", choiceId: "c1" };
+    const rebased = rebaseDraft(edited, base, editDraft(after, false));
+    expect(fileReference(rebased, after)).toBe("default");
+    expect(prepareBody(rebased, after, "")?.reference).toBe("default");
+    expect(validateDraft(rebased, after).choice).toBe("choice");
+  });
 });
 
 describe("form escape and save outcome", () => {
@@ -380,5 +442,38 @@ describe("OpenAI Platform", () => {
     expect(updateBody({ ...edit, organizationId: "org-AnotherOrg5678" }, original)).toEqual({
       organization_id: "org-AnotherOrg5678",
     });
+  });
+});
+
+describe("switching away from a prepared source", () => {
+  it.each([true, false])("restores the saved login without reusing another login's choice (selected=%s)", (selected) => {
+    const saved = account({ organization_selected: selected });
+    const pending: Draft = {
+      ...editDraft(saved, true),
+      source: "set",
+      kind: "manual_bearer",
+      secret: SECRET,
+      prepareId: "for-the-new-login",
+      choiceId: "c1",
+      credits: "select",
+    };
+    const reverted = withSource(pending, "keep", saved);
+    expect(reverted).toEqual(editDraft(saved, true));
+    expect(updateBody(reverted, saved)).toEqual({});
+  });
+
+  it("drops a prepared Console key and keeps metadata on disconnect", () => {
+    const saved = account({ provider: "claude_platform", credential_kind: "console_session" });
+    const pending: Draft = {
+      ...editDraft(saved, true),
+      label: "Edited",
+      source: "set",
+      prepareId: "temporary",
+      choiceId: "c1",
+      preparedSecret: true,
+    };
+    const detached = withSource(pending, "none", saved);
+    expect(detached).toMatchObject({ prepareId: null, choiceId: null, preparedSecret: false });
+    expect(updateBody(detached, saved)).toEqual({ label: "Edited", source: null });
   });
 });
