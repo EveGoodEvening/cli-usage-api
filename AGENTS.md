@@ -495,3 +495,16 @@ acceptance record. Keep implementation and authenticated/live acceptance separat
   sets an empty `VITE_API_BASE_URL` by default. An unset value and an empty string
   give the same sign-in fallback but different compiled JavaScript. Check the two
   builds with the same setting, including the Docker-filtered context.
+- On Linux, `CredentialStore.secure_available()` with keyring 25.7.0 can launch
+  `ldconfig`, `gcc` and `ld` during backend discovery. We traced the searches for
+  Security, CoreServices and Foundation to `ctypes.util.find_library` in keyring's
+  macOS backend on both a428e27 and d5b587a. Check the arguments and caller when
+  investigating unexpected compiler activity at API startup.
+- Exclude `cli_usage_api.__main__` from import inventories. Importing it runs the
+  default live dashboard and can query configured accounts. For offline comparisons,
+  isolate HOME, XDG and provider login roots before importing project modules, and
+  block network and keyring access. Use parser objects to compare CLI help.
+- Matching signatures can miss changes in accepted path types and when settings
+  take effect. For Python compatibility checks, exercise keepalive observers with
+  both `Path` and string inputs and vary discovery limits after constructing
+  `AccountOperations`. Check the returned observations and prepare results.
